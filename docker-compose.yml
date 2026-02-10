@@ -1,0 +1,25 @@
+services:
+  backend:
+    build:
+      context: ./comittee_documents_server
+    container_name: django-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./comittee_documents_server:/app
+    env_file:
+      - ./comittee_documents_server/.env
+
+  frontend:
+    build:
+      context: ./comittee_documents_client
+    container_name: react-frontend
+    ports:
+      - "5173:5173" 
+    volumes:
+      - ./comittee_documents_client:/app    
+      - /app/node_modules                    
+    environment:
+      - CHOKIDAR_USEPOLLING=true  
+    depends_on:
+      - backend
