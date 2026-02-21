@@ -1,0 +1,54 @@
+from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
+from django.db import models
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+
+from .managers import CustomUserManager
+
+
+class CustomUser(AbstractBaseUser, PermissionsMixin):
+    email = models.EmailField(_("email address"), unique=True)
+    first_name = models.CharField(max_length=150,null=False, blank=False)
+    last_name = models.CharField(max_length=150,null=False, blank=False)
+    is_staff = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    date_joined = models.DateTimeField(default=timezone.now)
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = []
+
+    objects = CustomUserManager()
+
+    def __str__(self):
+        return self.email
+
+
+class EmailVerification(models.Model):
+    """Temporary table to store pending email verifications with OTP."""
+    email = models.EmailField(unique=True)
+    otp_code = models.CharField(max_length=6)
+    verified = models.BooleanField(default=False)
+    attempts = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        db_table = 'email_verifications'
+
+    def __str__(self):
+        return f"{self.email} - {'verified' if self.verified else 'pending'}"
+
+    def is_expired(self):
+        return timezone.now() > self.expires_at
+
+    def is_valid_otp(self, otp):
+        """Check if OTP is correct and not expired, and attempts haven't exceeded."""
+        if self.is_expired():
+            return False
+        if self.attempts >= 5:  # temporary attempts
+            return False
+        if self.otp_code != otp:
+            self.attempts += 1
+            self.save()
+            return False
+        return True
