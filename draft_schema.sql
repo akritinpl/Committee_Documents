@@ -54,3 +54,16 @@ ON chunks
 USING ivfflat (embedding vector_cosine_ops);
 
 
+CREATE TABLE email_verifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  otp_code TEXT NOT NULL,
+  verified BOOLEAN DEFAULT FALSE,
+  attempts INT DEFAULT 0,
+  created_at TIMESTAMP DEFAULT NOW(),
+  expires_at TIMESTAMP DEFAULT (NOW() + INTERVAL '10 minutes')
+);
+
+CREATE INDEX email_verifications_email_idx ON email_verifications(email);
+
+
