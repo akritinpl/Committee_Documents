@@ -1,4 +1,16 @@
 services:
+  db:
+    image: postgres:15
+    container_name: postgres-db
+    environment:
+      - POSTGRES_DB=committee_db
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=secret123
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
   backend:
     build:
       context: ./comittee_documents_server
@@ -9,6 +21,8 @@ services:
       - ./comittee_documents_server:/app
     env_file:
       - ./comittee_documents_server/.env
+    depends_on:
+      - db
 
   frontend:
     build:
@@ -23,3 +37,6 @@ services:
       - CHOKIDAR_USEPOLLING=true  
     depends_on:
       - backend
+
+volumes:
+  db_data:
