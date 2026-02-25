@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "testapi1",
     "django.contrib.postgres",
+    "documents",
 ]
 
 MIDDLEWARE = [
