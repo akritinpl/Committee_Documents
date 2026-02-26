@@ -6,7 +6,7 @@ from .models import CustomUser,EmailVerification
 
 class CustomUserAdmin(UserAdmin):
     model = CustomUser
-    list_display = ("email","first_name", "last_name", "is_staff", "is_active")
+    list_display = ("email","first_name", "last_name", "is_staff", "is_active","password")
     list_filter = ("email","first_name", "last_name", "is_staff", "is_active",)
     fieldsets = (
         (None, {"fields": ("email", "password", "first_name", "last_name")}),
