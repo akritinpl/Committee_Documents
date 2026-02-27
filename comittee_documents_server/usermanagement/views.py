@@ -214,9 +214,3 @@ def login(request):
             status=status.HTTP_401_UNAUTHORIZED
         )       
 
-
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def protected_view(request):
-    return Response({"message": "You have the access to sensitive data"}, status=status.HTTP_200_OK)
-
