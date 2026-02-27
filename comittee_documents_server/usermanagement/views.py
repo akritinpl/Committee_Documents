@@ -1,17 +1,18 @@
 import random
 import string
 from datetime import timedelta
-
 from django.shortcuts import render
 from django.utils import timezone
 from django.core.mail import EmailMessage, send_mail
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view,permission_classes
 from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework.permissions import IsAuthenticated
 
 from .models import CustomUser, EmailVerification
 
-
+#Helper function to generate OTP
 def generate_otp():
     """Generate a 6-digit OTP."""
     return ''.join(random.choices(string.digits, k=6))
@@ -171,4 +172,45 @@ def signup(request):
         )
 
 
+@api_view(["POST"])
+def login(request):
+    email = request.data.get("email")
+    password = request.data.get("password")
+
+    tempEmail = email.strip()
+    tempPassword = password.strip()
+
+    if not tempEmail or not tempPassword:
+        return Response(
+            {"error": "Email and password are required"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    try:
+        user = CustomUser.objects.get(email=tempEmail)
+        if user.check_password(tempPassword):
+            refresh_token = RefreshToken.for_user(user)
+            return Response(
+                {
+                    "message": "Login successful",
+                    "user_id": str(user.id),
+                    "email": user.email,
+                    "first_name": user.first_name,
+                    "last_name": user.last_name,
+                    "token":{
+                        "refresh": str(refresh_token),
+                        "access": str(refresh_token.access_token),
+                    }
+                },
+                status=status.HTTP_200_OK
+            )
+        else:
+            return Response(
+                {"error": "Invalid email or password"},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+    except CustomUser.DoesNotExist:
+        return Response(
+            {"error": "Invalid email or password"},
+            status=status.HTTP_401_UNAUTHORIZED
+        )       
 
