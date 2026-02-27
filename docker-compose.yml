@@ -1,13 +1,15 @@
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: postgres:15
     container_name: postgres-db
-    env_file:
-      - ./comittee_documents_server/.env
+    environment:
+      - POSTGRES_DB=committee_db
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=secret123
+    volumes:
+      - db_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
 
   backend:
     build:
@@ -37,4 +39,4 @@ services:
       - backend
 
 volumes:
-  postgres_data:
+  db_data:
