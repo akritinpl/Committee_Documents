@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "testapi1",
     "usermanagement",
+    "documents",
 ]
 
 MIDDLEWARE = [
