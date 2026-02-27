@@ -1,7 +1,7 @@
 import uuid
 from django.db import models
-from django.contrib.auth.models import User
 from django.contrib.postgres.fields import ArrayField
+from django.conf import settings
 from pgvector.django import VectorField
 
 class Role(models.Model):
@@ -44,7 +44,7 @@ class Document(models.Model):
     storage_ref = models.CharField(max_length=255)
     
     # Links to Django's built-in User model
-    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='uploaded_documents')
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='uploaded_documents')
     meeting_date = models.DateTimeField(auto_now_add=True)
     
     present_members = models.ManyToManyField(Member, related_name='documents_attended')

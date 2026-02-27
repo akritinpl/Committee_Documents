@@ -1,3 +1,4 @@
+import uuid
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.utils import timezone
@@ -7,7 +8,8 @@ from .managers import CustomUserManager
 
 
 class CustomUser(AbstractBaseUser, PermissionsMixin):
-    email = models.EmailField(_("email address"), unique=True)
+    user_id = models.UUIDField(default=uuid.uuid4, editable=False)
+    email = models.EmailField(_("email address"),primary_key=True, unique=True)
     first_name = models.CharField(max_length=150,null=False, blank=False)
     last_name = models.CharField(max_length=150,null=False, blank=False)
     is_staff = models.BooleanField(default=False)
