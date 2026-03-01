@@ -1,17 +1,25 @@
-import { useEffect,useState } from "react"
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Auth from "./pages/Auth";
+import Signup from "./pages/Signup";
+import ResetPassword from "./pages/ResetPassword";
+import { useAuth } from './context/AuthContext';
 
 function App() {
-   const [message, setMessage] = useState("");
-  // This is just a test to check if the backend is sending the response for the get request from the frontend. 
-  // Remove once we officially start working on the project.
-  useEffect(() => {
-    fetch("http://localhost:8000/testapi1/hello/")
-      .then((res) => res.json())
-      .then((data) => setMessage(data.message))
-      .catch((err) => console.error(err));
-  }, []);
+  const { user } = useAuth();
 
-  return <h1>{message}</h1>;
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Auth />} />
+        <Route path="/login" element={<Auth />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/chat" element={
+          user ? <h1>Welcome {user.first_name}!</h1> : <Navigate to="/login" />
+        } />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;

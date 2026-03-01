@@ -9,7 +9,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import CustomUser, EmailVerification
+from .models import CustomUser, EmailVerification, PasswordResetToken
 
 #The length of the OTP Code
 LENGTH_OTP  = 6
@@ -203,7 +203,7 @@ def signup(request):
         return Response(
             {
                 'message': 'User created successfully',
-                'user_id': str(user.id),
+                'user_id': str(user.user_id),
                 'email': user.email
             },
             status=status.HTTP_201_CREATED
@@ -235,7 +235,7 @@ def login(request):
             return Response(
                 {
                     "message": "Login successful",
-                    "user_id": str(user.id),
+                    "user_id": str(user.user_id),
                     "email": user.email,
                     "first_name": user.first_name,
                     "last_name": user.last_name,
@@ -253,7 +253,170 @@ def login(request):
             )
     except CustomUser.DoesNotExist:
         return Response(
-            {"error": "Invalid email or password"},
+            {"error": "No USER: Invalid email or password"},
             status=status.HTTP_401_UNAUTHORIZED
         )       
 
+@api_view(['POST'])
+def forgot_password(request):
+    email = request.data.get('email')
+
+    if not email:
+        return Response(
+            {'error': 'Email is required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        user = CustomUser.objects.get(email=email)
+    except CustomUser.DoesNotExist:
+        return Response(
+            {'message': 'If that email exists, a reset link has been sent'},
+            status=status.HTTP_200_OK
+        )
+
+    # delete any existing tokens for this user
+    PasswordResetToken.objects.filter(user=user).delete()
+
+    # create new token, expires in 30 minutes
+    token = PasswordResetToken.objects.create(
+        user=user,
+        expires_at=timezone.now() + timedelta(minutes=30)
+    )
+
+    reset_link = f"http://localhost:5173/reset-password?token={token.token}"
+
+    try:
+        email_message = EmailMessage(
+            'Password Reset Request',
+            f'Click the link to reset your password: {reset_link}\n\nThis link expires in 30 minutes.\n\nIf you did not request this, ignore this email.',
+            'noreply@comitteedocs.com',
+            [email],
+        )
+        email_message.send()
+
+    except Exception as e:
+
+        return Response(
+            {'error': f'Failed to send email: {str(e)}'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+
+    return Response(
+        {'message': 'If that email exists, a reset link has been sent'},
+        status=status.HTTP_200_OK
+    )
+
+# Reset password using token
+@api_view(['POST'])
+def reset_password(request):
+    token_str = request.data.get('token')
+    new_password = request.data.get('password')
+
+    if not token_str or not new_password:
+        return Response(
+            {'error': 'Token and password are required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        token = PasswordResetToken.objects.get(token=token_str)
+    except PasswordResetToken.DoesNotExist:
+        return Response(
+            {'error': 'Invalid or expired reset link'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not token.is_valid():
+        token.delete()
+        return Response(
+            {'error': 'Reset link has expired. Please request a new one.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # update the password
+    user = token.user
+    user.set_password(new_password)
+    user.save()
+
+    # delete the token so it can't be reused
+    token.delete()
+
+    return Response(
+        {'message': 'Password reset successfully'},
+        status=status.HTTP_200_OK
+    )
+
+@api_view(['POST'])
+def validate_reset_token(request):
+    token_str = request.data.get('token')
+
+    if not token_str:
+        return Response(
+            {'error': 'Token is required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        token = PasswordResetToken.objects.get(token=token_str)
+    except PasswordResetToken.DoesNotExist:
+        return Response(
+            {'error': 'Invalid or expired reset link'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not token.is_valid():
+        token.delete()
+        return Response(
+            {'error': 'Reset link has expired'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    return Response({'message': 'Token is valid'}, status=status.HTTP_200_OK)
+
+@api_view(['POST'])
+def resend_otp(request):
+    """Resend OTP — same code if not expired, error if expired."""
+    email = request.data.get('email')
+
+    if not email:
+        return Response(
+            {'error': 'Email is required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    try:
+        verification = EmailVerification.objects.get(email=email)
+    except EmailVerification.DoesNotExist:
+        return Response(
+            {'error': 'No verification request found. Please sign up again.'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    if verification.is_expired():
+        verification.delete()
+        return Response(
+            {'error': 'Your OTP has expired. Please sign up again.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # not expired: send the same OTP
+    try:
+        email_message = EmailMessage(
+            'Email Verification OTP',
+            f'Your OTP is: {verification.otp_code}. Valid for 5 minutes.',
+            'noreply@comitteedocs.com',
+            [email],
+        )
+        email_message.encoding = 'utf-8'
+        email_message.send()
+    except Exception as e:
+        return Response(
+            {'error': f'Failed to send OTP: {str(e)}'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+
+    return Response(
+        {'message': 'OTP resent to your email'},
+        status=status.HTTP_200_OK
+    )
