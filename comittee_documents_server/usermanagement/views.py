@@ -11,23 +11,42 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import CustomUser, EmailVerification
 
+#The length of the OTP Code
+LENGTH_OTP  = 6
+
 #Helper function to generate OTP
 def generate_otp():
     """Generate a 6-digit OTP."""
-    return ''.join(random.choices(string.digits, k=6))
+    return ''.join(random.choices(string.digits, k=LENGTH_OTP))
+
+def is_valid_email(email):
+    email_array = email.split("@")
+    if len(email_array) != 2:
+        return False
+    elif email_array[1].lower() != "gettysburg.edu":
+        return False
+    return True
 
 
 @api_view(['POST'])
 def request_otp(request):
     """Step 1: User requests OTP for email verification."""
     email = request.data.get('email')
-    
+
     if not email:
         return Response(
             {'error': 'Email is required'},
             status=status.HTTP_400_BAD_REQUEST
         )
-    
+
+     #Server-side validation for email format and domain
+    is_valid = is_valid_email(email)
+    if not is_valid:
+        return Response(
+            {'error': 'Invalid email format. Must be a gettysburg.edu email.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+        
     if CustomUser.objects.filter(email=email).exists():
         return Response(
             {'error': 'Email already registered'},
@@ -81,6 +100,22 @@ def verify_otp(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
+    #Server-side validation for email format and domain
+    is_valid = is_valid_email(email)
+    if not is_valid:
+        return Response(
+            {'error': 'Invalid email format. Must be a gettysburg.edu email.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    
+    if(len(otp) != LENGTH_OTP):
+        return Response(
+            {'error': f'Invalid OTP format. OTP must be a {LENGTH_OTP}-digit number.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+
     try:
         verification = EmailVerification.objects.get(email=email)
     except EmailVerification.DoesNotExist:
@@ -122,6 +157,7 @@ def signup(request):
     password = request.data.get('password')
     first_name = request.data.get('first_name')
     last_name = request.data.get('last_name')
+
     
     if not all([email, password, first_name, last_name]):
         return Response(
@@ -129,6 +165,14 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
+
+    is_valid = is_valid_email(email)
+    if not is_valid:
+        return Response(
+            {'error': 'Invalid email format. Must be a gettysburg.edu email.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
 
     try:
         verification = EmailVerification.objects.get(email=email, verified=True)
