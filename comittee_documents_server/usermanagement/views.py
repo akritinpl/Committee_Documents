@@ -232,7 +232,7 @@ def login(request):
         user = CustomUser.objects.get(email=tempEmail)
         if user.check_password(tempPassword):
             refresh_token = RefreshToken.for_user(user)
-            return Response(
+            response = Response(
                 {
                     "message": "Login successful",
                     "user_id": str(user.id),
@@ -240,20 +240,35 @@ def login(request):
                     "first_name": user.first_name,
                     "last_name": user.last_name,
                     "token":{
-                        "refresh": str(refresh_token),
                         "access": str(refresh_token.access_token),
                     }
                 },
                 status=status.HTTP_200_OK
             )
-        else:
-            return Response(
-                {"error": "Invalid email or password"},
-                status=status.HTTP_401_UNAUTHORIZED
+        
+            response.set_cookie(
+                key = "refresh_token",
+                value = str(refresh_token),
+                httponly = True,
+                secure = False, #TODO: Make it True in the production
+                samesite= None,
+                path = "api/token/refresh",
             )
+
+            return response
+        
     except CustomUser.DoesNotExist:
         return Response(
             {"error": "Invalid email or password"},
             status=status.HTTP_401_UNAUTHORIZED
-        )       
+        )      
+
+    
+    
+    @api_view(["POST"])
+    def logout(request):
+        response = Response({"message": "Logged out"})
+        response.delete_cookie("refresh_token")
+        return response
+    
 
