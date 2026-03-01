@@ -5,7 +5,9 @@ WORKDIR /app
 
 COPY package.json ./
 
+RUN --mount=type=cache,target=/root/.npm npm install
+
 COPY . .
 
 EXPOSE 5173
-CMD ["sh", "-c", "npm install && npm run dev"]
+CMD ["npm", "run", "dev"]

@@ -148,10 +148,3 @@ REST_FRAMEWORK = {
     ),
     'EXCEPTION_HANDLER': 'usermanagement.utils.utils.custom_exception_handler',
 }
-
-'''For login:'''
- 
-SIMPLE_JWT = {
-    'USER_ID_FIELD': 'user_id',       
-    'USER_ID_CLAIM': 'user_id',
-}
