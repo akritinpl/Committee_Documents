@@ -87,7 +87,6 @@ class SignUpTestCase(TestCase):
 
         response = self.client.post(self.signup_url, data, content_type='application/json')
 
-        # Assertions
         self.assertEqual(response.status_code, 201)
         self.assertIn('User created successfully', response.json()['message'])
         mock_user_objects.create_user.assert_called_once_with(

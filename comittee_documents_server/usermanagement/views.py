@@ -220,16 +220,27 @@ def login(request):
     email = request.data.get("email")
     password = request.data.get("password")
 
-    tempEmail = email.strip()
-    tempPassword = password.strip()
-
-    if not tempEmail or not tempPassword:
+    if not email or not password:
         return Response(
             {"error": "Email and password are required"},
             status=status.HTTP_400_BAD_REQUEST
         )
+
+
+    tempEmail = email.strip()
+    tempPassword = password.strip()
+
+
     try:
+        isValid = is_valid_email(tempEmail)
+        if not isValid:
+            return Response(
+                {'error': 'Invalid email format. Must be a gettysburg.edu email.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
         user = CustomUser.objects.get(email=tempEmail)
+        
         if user.check_password(tempPassword):
             refresh_token = RefreshToken.for_user(user)
             response = Response(
