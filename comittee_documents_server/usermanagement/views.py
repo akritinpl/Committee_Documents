@@ -220,19 +220,30 @@ def login(request):
     email = request.data.get("email")
     password = request.data.get("password")
 
-    tempEmail = email.strip()
-    tempPassword = password.strip()
-
-    if not tempEmail or not tempPassword:
+    if not email or not password:
         return Response(
             {"error": "Email and password are required"},
             status=status.HTTP_400_BAD_REQUEST
         )
+
+
+    tempEmail = email.strip()
+    tempPassword = password.strip()
+
+
     try:
+        isValid = is_valid_email(tempEmail)
+        if not isValid:
+            return Response(
+                {'error': 'Invalid email format. Must be a gettysburg.edu email.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
         user = CustomUser.objects.get(email=tempEmail)
+        
         if user.check_password(tempPassword):
             refresh_token = RefreshToken.for_user(user)
-            return Response(
+            response = Response(
                 {
                     "message": "Login successful",
                     "user_id": str(user.user_id),
@@ -240,22 +251,37 @@ def login(request):
                     "first_name": user.first_name,
                     "last_name": user.last_name,
                     "token":{
-                        "refresh": str(refresh_token),
                         "access": str(refresh_token.access_token),
                     }
                 },
                 status=status.HTTP_200_OK
             )
-        else:
-            return Response(
-                {"error": "Invalid email or password"},
-                status=status.HTTP_401_UNAUTHORIZED
+        
+            response.set_cookie(
+                key = "refresh_token",
+                value = str(refresh_token),
+                httponly = True,
+                secure = False, #TODO: Make it True in the production
+                samesite= None,
+                path = "api/token/refresh",
             )
+
+            return response
+        
     except CustomUser.DoesNotExist:
         return Response(
             {"error": "No USER: Invalid email or password"},
             status=status.HTTP_401_UNAUTHORIZED
-        )       
+        )      
+
+    
+    
+    @api_view(["POST"])
+    def logout(request):
+        response = Response({"message": "Logged out"})
+        response.delete_cookie("refresh_token")
+        return response
+    
 
 @api_view(['POST'])
 def forgot_password(request):
