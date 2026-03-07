@@ -10,9 +10,23 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Auth />} />
-        <Route path="/login" element={<Auth />} />
-        <Route path="/signup" element={<Signup />} />
+        {/* Root: send logged-in users to chat, others to login */}
+        <Route
+          path="/"
+          element={
+            user ? <Navigate to="/chat" replace /> : <Navigate to="/login" replace />
+          }
+        />
+
+        {/* Auth pages: if already logged in, always go to chat */}
+        <Route
+          path="/login"
+          element={user ? <Navigate to="/chat" replace /> : <Auth />}
+        />
+        <Route
+          path="/signup"
+          element={user ? <Navigate to="/chat" replace /> : <Signup />}
+        />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/chat" element={
           user ? <h1>Welcome {user.first_name}!</h1> : <Navigate to="/login" />

@@ -5,7 +5,8 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.core.mail import EmailMessage, send_mail
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -267,6 +268,11 @@ def login(request):
             )
 
             return response
+        else:
+            return Response(
+                {"error": "Invalid email or password"},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
         
     except CustomUser.DoesNotExist:
         return Response(
@@ -276,11 +282,11 @@ def login(request):
 
     
     
-    @api_view(["POST"])
-    def logout(request):
-        response = Response({"message": "Logged out"})
-        response.delete_cookie("refresh_token")
-        return response
+@api_view(["POST"])
+def logout(request):
+    response = Response({"message": "Logged out"})
+    response.delete_cookie("refresh_token")
+    return response
     
 
 @api_view(['POST'])
@@ -444,5 +450,14 @@ def resend_otp(request):
 
     return Response(
         {'message': 'OTP resent to your email'},
+        status=status.HTTP_200_OK
+    )
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated]) 
+def protected_view(request):
+    return Response(
+        {'message': 'This is a protected view. You are authenticated.'},
         status=status.HTTP_200_OK
     )

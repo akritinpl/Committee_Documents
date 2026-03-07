@@ -26,11 +26,19 @@ SECRET_KEY = 'django-insecure-g&iun!0y%8o_9#3a%0sxjz2a7##n2@!*g7t+4+&uv$_st+a$)5
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+]
+
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
 ]
+
+# Allow cookies (e.g. HttpOnly refresh token) to be sent from the frontend
+# origin. Required when using fetch(..., { credentials: 'include' }).
+CORS_ALLOW_CREDENTIALS = True
 
 # Application definition
 
