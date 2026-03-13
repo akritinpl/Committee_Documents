@@ -2,12 +2,17 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Auth from "./pages/Auth";
 import Signup from "./pages/Signup";
 import ResetPassword from "./pages/ResetPassword";
-import { useAuth } from './context/AuthContext';
+import Chat from "./pages/Chat";
+import Upload from "./pages/upload";
+import Search from "./pages/Search";
+import { useAuth } from "./context/AuthContext";
+import {ToastContainer} from "react-toastify";
 
 function App() {
   const { user } = useAuth();
 
   return (
+    <>
     <BrowserRouter>
       <Routes>
         {/* Root: send logged-in users to chat, others to login */}
@@ -28,11 +33,22 @@ function App() {
           element={user ? <Navigate to="/chat" replace /> : <Signup />}
         />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/chat" element={
-          user ? <h1>Welcome {user.first_name}!</h1> : <Navigate to="/login" />
-        } />
+        <Route
+          path="/chat"
+          element={user ? <Chat /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/upload"
+          element={user ? <Upload /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/search"
+          element={user ? <Search /> : <Navigate to="/login" />}
+        />
       </Routes>
     </BrowserRouter>
+    <ToastContainer position='top-right' autoClose={3000}/>
+    </>
   );
 }
 

@@ -1,9 +1,8 @@
 import random
 import string
 from datetime import timedelta
-from django.shortcuts import render
 from django.utils import timezone
-from django.core.mail import EmailMessage, send_mail
+from django.core.mail import EmailMessage
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
