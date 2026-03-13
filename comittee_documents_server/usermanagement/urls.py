@@ -7,5 +7,10 @@ urlpatterns = [
     path('verify-otp', views.verify_otp, name='verify_otp'),
     path('signup', views.signup, name='signup'),
     path('login',views.login,name='login'),
+    path('forgot-password', views.forgot_password, name='forgot_password'),  
+    path('reset-password', views.reset_password, name='reset_password'),
+    path('validate-reset-token', views.validate_reset_token, name='validate_reset_token'),
+    path('resend-otp', views.resend_otp, name='resend_otp'),
     path('api/token/refresh', refresh_view.CookieTokenRefreshView.as_view()),
+    path('protected', views.protected_view, name='protected'),
 ]

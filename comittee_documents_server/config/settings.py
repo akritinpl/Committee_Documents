@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 import os
 
@@ -26,11 +27,19 @@ SECRET_KEY = 'django-insecure-g&iun!0y%8o_9#3a%0sxjz2a7##n2@!*g7t+4+&uv$_st+a$)5
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+]
+
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
 ]
+
+# Allow cookies (e.g. HttpOnly refresh token) to be sent from the frontend
+# origin. Required when using fetch(..., { credentials: 'include' }).
+CORS_ALLOW_CREDENTIALS = True
 
 # Application definition
 
@@ -147,4 +156,13 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'EXCEPTION_HANDLER': 'usermanagement.utils.utils.custom_exception_handler',
+}
+
+'''For login:'''
+ 
+SIMPLE_JWT = {
+    'USER_ID_FIELD': 'user_id',       
+    'USER_ID_CLAIM': 'user_id',
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
 }
