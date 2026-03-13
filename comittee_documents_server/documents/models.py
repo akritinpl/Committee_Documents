@@ -42,6 +42,7 @@ class Document(models.Model):
     document_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     filename = models.CharField(max_length=255)
     storage_ref = models.CharField(max_length=255)
+    text = models.TextField()
     
     # Links to Django's built-in User model
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='uploaded_documents')
