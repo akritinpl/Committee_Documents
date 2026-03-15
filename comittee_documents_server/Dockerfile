@@ -9,7 +9,7 @@ COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 # Force docling to download the standard models for Text Extraction during docker build
-RUN python -c "from docling.document_converter import DocumentConverter; DocumentConverter()"
+# RUN python -c "from docling.document_converter import DocumentConverter; DocumentConverter()"
 
 COPY . .
 
