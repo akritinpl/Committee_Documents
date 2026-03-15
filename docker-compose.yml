@@ -12,6 +12,12 @@ services:
     ports:
       - "5432:5432"
 
+  redis:
+    image: redis:alpine
+    container_name: redis-broker
+    ports:
+      - "6379:6379"
+
   backend:
     build:
       context: ./comittee_documents_server
@@ -30,6 +36,24 @@ services:
       - ./comittee_documents_server/.env
     depends_on:
       - db
+
+  celery:
+    build:
+      context: ./comittee_documents_server
+    container_name: celery-worker
+    # This command starts the Celery worker instead of the Django web server
+    command: celery -A config worker -l INFO
+    volumes:
+      - ./comittee_documents_server:/app
+      - docling_models:/app/model_cache
+    env_file:
+      - ./comittee_documents_server/.env
+    environment:
+      - HF_HOME=/app/model_cache/huggingface
+      - TORCH_HOME=/app/model_cache/torch
+    depends_on:
+      - db
+      - redis
 
   frontend:
     build:

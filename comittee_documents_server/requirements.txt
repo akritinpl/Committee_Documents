@@ -7,3 +7,5 @@ psycopg2-binary==2.9.11
 djangorestframework-simplejwt
 pgvector
 docling
+celery
+redis

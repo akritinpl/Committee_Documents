@@ -148,3 +148,14 @@ REST_FRAMEWORK = {
     ),
     'EXCEPTION_HANDLER': 'usermanagement.utils.utils.custom_exception_handler',
 }
+
+
+# --- CELERY CONFIGURATION ---
+# Points Celery to the Redis container
+CELERY_BROKER_URL = 'redis://redis:6379/0'
+CELERY_RESULT_BACKEND = 'redis://redis:6379/0'
+
+# Accepts the message formats Celery uses
+CELERY_ACCEPT_CONTENT = ['application/json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
