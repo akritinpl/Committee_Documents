@@ -39,16 +39,24 @@ class Course(models.Model):
         return f"{self.subject} {self.number}"
 
 class Document(models.Model):
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('PROCESSING', 'Processing'),
+        ('COMPLETED', 'Completed'),
+        ('FAILED', 'Failed'),
+    ]
+
     document_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     filename = models.CharField(max_length=255)
     storage_ref = models.CharField(max_length=255)
-    text = models.TextField()
-    
+    text = models.TextField(null=True, blank=True)
+    file = models.FileField(upload_to='uploaded_pdfs/', null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    meeting_date = models.DateTimeField(auto_now_add=True)
+    present_members = models.ManyToManyField(Member, related_name='documents_attended')
+
     # Links to Django's built-in User model
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='uploaded_documents')
-    meeting_date = models.DateTimeField(auto_now_add=True)
-    
-    present_members = models.ManyToManyField(Member, related_name='documents_attended')
 
     def __str__(self):
         return self.filename
