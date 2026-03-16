@@ -9,3 +9,6 @@ pgvector
 docling
 celery
 redis
+openai
+langchain-text-splitters
+pandas
