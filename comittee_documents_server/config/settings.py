@@ -161,11 +161,12 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'usermanagement.utils.utils.custom_exception_handler',
 }
 
-'''For login:'''
- 
-SIMPLE_JWT = {
-    'USER_ID_FIELD': 'user_id',       
-    'USER_ID_CLAIM': 'user_id',
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-}
+# --- CELERY CONFIGURATION ---
+# Points Celery to the Redis container
+CELERY_BROKER_URL = 'redis://redis:6379/0'
+CELERY_RESULT_BACKEND = 'redis://redis:6379/0'
+
+# Accepts the message formats Celery uses
+CELERY_ACCEPT_CONTENT = ['application/json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'

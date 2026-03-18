@@ -16,3 +16,6 @@ yarn-debug.log*
 .DS_Store
 .idea/
 .vscode/
+
+# Ignore sample PDF files
+comittee_documents_server/sample_pdfs/
