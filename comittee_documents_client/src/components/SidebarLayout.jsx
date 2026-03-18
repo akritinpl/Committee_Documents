@@ -1,18 +1,22 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useEffect, useState } from "react";
+import api from "../api";
 
 function SidebarLayout({ children, title, subtitle }) {
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { user, logout} = useAuth();
+
 
   const isActive = (path) =>
     location.pathname === path
       ? "bg-blue-900 text-white"
       : "text-gray-200 hover:bg-blue-900/70 hover:text-white";
-
   if (!user) {
     return null;
   }
+
+  console.log()
 
   return (
     <div className="min-h-screen bg-gray-100 flex">
@@ -53,7 +57,7 @@ function SidebarLayout({ children, title, subtitle }) {
             Search
           </Link>
 
-          {user && (
+          {user && JSON.parse(localStorage.getItem('user')).isStaff && (
             <Link
               to="/upload"
               className={`block px-3 py-2 rounded-lg transition duration-200 ${isActive(

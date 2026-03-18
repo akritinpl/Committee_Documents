@@ -28,6 +28,7 @@ def encode_pdf_to_base64(file):
 
 
 def openrouter_metdata_extraction(file):
+    print(file)
     try:
         
         HEADERS = {
@@ -39,32 +40,60 @@ def openrouter_metdata_extraction(file):
 
         temp_pdf_url = f"data:application/pdf;base64,{encoded_bas64_content}"
 
+        #We can add this later to a txt file and store the prompt
         text_extraction_prompt = f"""
-                    You are extracting metadata from meeting minutes.
+                                You are extracting metadata from university committee meeting documents.
 
-                    Extract:
-                    - title (include the date in the title if it is part of the document title)
-                    - meeting_date
+                                Extract the following fields:
 
-                    Rules:
-                    - Return ONLY valid JSON.
-                    - Do not include markdown or explanations.
-                    - meeting_date MUST be formatted exactly like: "February 9, 2005".
-                    - Use the full English month name.
-                    - Do NOT abbreviate the month.
-                    - Format must be: Month Day, Year.
-                    - If the date appears in the title, include it as part of the title AND as meeting_date.
+                                1. title
+                                - The exact document heading.
+                                - Include a date ONLY if it already appears in the title.
+                                - Do NOT modify or append anything to the title.
 
-                    Examples of valid dates:
-                    "February 9, 2005"
-                    "April 2, 2008"
-                    "October 15, 2012"
+                                2. meeting_date
+                                - The official meeting date.
+                                - Must always be returned separately even if it appears in the title.
 
-                    Examples of INVALID formats:
-                    "2005-02-09"
-                    "Feb 9, 2005"
-                    "9 February 2005"
-                    "02/09/2005"
+                                3. members
+                                - A list of committee member names.
+                                - If the document is an annual report, return the names of all committee members listed for that year.
+                                - Extract only the person's name, NOT their title or position.
+
+                                Rules:
+                                - Return ONLY valid JSON.
+                                - Do NOT include markdown or explanations.
+                                - Use this exact JSON schema:
+
+                                {{
+                                "title": "string",
+                                "meeting_date": "string",
+                                "members": ["string"]
+                                }}
+
+                                Date formatting rules:
+                                - meeting_date MUST be formatted exactly as: "Month Day, Year".
+                                - Use the full English month name.
+                                - Do NOT abbreviate the month.
+
+                                Valid examples:
+                                "February 9, 2005"
+                                "April 2, 2008"
+                                "October 15, 2012"
+
+                                Invalid examples:
+                                "2005-02-09"
+                                "Feb 9, 2005"
+                                "9 February 2005"
+                                "02/09/2005"
+
+                                Additional rules:
+                                - If the title already contains a date (e.g., "APPC Minutes - April 2, 2008"), keep the title unchanged.
+                                - Still return "April 2, 2008" as the meeting_date.
+                                - For member entries such as:
+                                "Sean Baker (Assistant Registrar)"
+                                return only:
+                                "Sean Baker"
                 """
 
         messages =[
@@ -87,7 +116,7 @@ def openrouter_metdata_extraction(file):
         ]
 
         payload = {
-            "model":"google/gemma-3-27b-it",
+            "model":"google/gemini-2.5-flash-lite-preview-09-2025",
             "messages":messages,
         }
 
@@ -124,7 +153,6 @@ def upload(request):
     user = CustomUser.objects.filter(email=current_user_email).first()
 
     if not user or not user.is_staff:
-        print(user)
         return Response({
             "error":"You don't have permission."
         },
@@ -146,10 +174,13 @@ def upload(request):
         
         document_title = document_obj['title']
         meeting_date_str = document_obj["meeting_date"]
-
+        members_present = document_obj['members']
+        #ToDo: should we store the data in the members data into another table or in the same document table
         temp_meetting_date = datetime.strptime(meeting_date_str,"%B %d, %Y").date()
+        
+        
 
-        print(f"{document_title} and {temp_meetting_date}")
+    
 
 
         ext = os.path.splitext(f.name)[1] or ".pdf"
@@ -192,6 +223,13 @@ def upload(request):
 def get_all_docs_by_user(request):
     user_email = request.POST.get('email')
     current_user = CustomUser.objects.filter(email=user_email).first()
+    if not current_user.is_staff:
+        return Response({
+            "error":"Un-authorized access."
+        },
+        status= status.HTTP_401_UNAUTHORIZED,
+        )
+    
     documents = current_user.DemoDocs.order_by("-created_at")[:5]
     documents_serializer = DemoDocSerializer(documents,many=True)
     return Response({

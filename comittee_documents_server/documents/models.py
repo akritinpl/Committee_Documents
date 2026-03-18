@@ -18,6 +18,8 @@ class Member(models.Model):
 
     def __str__(self):
         return f"{self.firstName} {self.lastName}"
+    
+
 
 class Course(models.Model):
     course_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -45,7 +47,7 @@ class Document(models.Model):
     
     # Links to Django's built-in User model
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='uploaded_documents')
-    meeting_date = models.DateTimeField(auto_now_add=True)
+    meeting_date = models.DateTimeField()
     
     present_members = models.ManyToManyField(Member, related_name='documents_attended')
 

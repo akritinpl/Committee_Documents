@@ -47,7 +47,6 @@ const api = {
 
   // Upload PDFs (multipart/form-data). Requires auth token. Returns { data: { urls, files } }.
   uploadPdfs: async (formData, token) => {
-    console.log(formData)
     const response = await fetch(`${UPLOAD_URL}/upload`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
