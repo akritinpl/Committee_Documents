@@ -11,16 +11,6 @@ class Role(models.Model):
     def __str__(self):
         return self.name
 
-class Member(models.Model):
-    member_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    firstName = models.CharField(max_length=100)
-    lastName = models.CharField(max_length=100)
-
-    def __str__(self):
-        return f"{self.firstName} {self.lastName}"
-    
-
-
 class Course(models.Model):
     course_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     subject = models.CharField(max_length=10) # e.g., 'HIST'
