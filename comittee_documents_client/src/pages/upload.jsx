@@ -108,7 +108,7 @@ function Upload() {
       toast.success(data.message);
 
       setRecentUploads((prev) =>
-        prev.filter((doc) => doc.doc_id !== document_id)
+        prev.filter((doc) => doc.document_id !== document_id)
       );
 
     } catch (err) {
@@ -209,21 +209,21 @@ function Upload() {
           <div className="mt-6 space-y-3">
             {recentUploads.map((document) => (
               <div
-                key={document.doc_id}
+                key={document.document_id}
                 className="flex items-center justify-between border border-gray-200 rounded-lg px-4 py-3 bg-gray-50"
               >
                 <div className="flex flex-col">
                   <a
-                    href={document.doc_url}
+                    href={document.file_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-sm font-bold text-blue-950 hover:underline"
                   >
-                    {document.doc_name}
+                    {document.document_id}
                   </a>
 
                   <span className="text-xs text-gray-500">
-                    Uploaded at: {new Date(document.created_at).toLocaleString()}
+                    Uploaded at: {new Date(document.uploaded_at).toLocaleString()}
                   </span>
 
                   <span className="text-xs text-blue-950 font-bold">
@@ -231,11 +231,11 @@ function Upload() {
                   </span>
                 </div>
                 <button
-                  onClick={() => handleDelete(document.doc_id)}
-                  disabled={deletingDocId === document.doc_id}
+                  onClick={() => handleDelete(document.document_id)}
+                  disabled={deletingDocId === document.document_id}
                   className="px-3 py-1 text-xs font-semibold text-orange-500 border border-red-200 rounded-md hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {deletingDocId === document.doc_id ? "Deleting..." : "Delete"}
+                  {deletingDocId === document.document_id ? "Deleting..." : "Delete"}
                 </button>
               </div>
             ))}

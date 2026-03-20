@@ -50,11 +50,11 @@ class Document(models.Model):
 
     document_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     filename = models.CharField(max_length=255)
-    file = models.FileField(upload_to='uploaded_pdfs/', null=True, blank=True)
+    file_url = models.URLField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
     meeting_date = models.DateField(null=True, blank=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    present_members = models.ManyToManyField(Member, related_name='documents_attended', blank=True)
+    present_members = ArrayField(models.CharField(max_length=200),default=list,blank=True)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='uploaded_documents')
 
     def __str__(self):

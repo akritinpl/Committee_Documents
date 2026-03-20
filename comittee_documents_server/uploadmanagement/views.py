@@ -10,11 +10,14 @@ from .models import DemoDoc
 from usermanagement.models import CustomUser
 from urllib.parse import urlparse
 from datetime import datetime
-from .DemoDocSerializer import DemoDocSerializer
+from .DocumentSerializer import DocumentSerializer
+from documents.tasks import process_uploaded_document_task
+from documents.models import *
 
 import requests
 import base64
 import json
+
 
 
 PDF_CONTENT_TYPE = "application/pdf"
@@ -28,7 +31,6 @@ def encode_pdf_to_base64(file):
 
 
 def openrouter_metdata_extraction(file):
-    print(file)
     try:
         
         HEADERS = {
@@ -168,6 +170,7 @@ def upload(request):
         if f.content_type != PDF_CONTENT_TYPE:
             errors.append({"name": f.name, "error": "Only PDF files are allowed."})
             continue
+        
         document_metadata_json = openrouter_metdata_extraction(f)
         cleaned_json_obj = document_metadata_json.replace("```json", "").replace("```", "").strip()
         document_obj = json.loads(cleaned_json_obj)
@@ -191,17 +194,20 @@ def upload(request):
 
         
 
-        doc_obj = DemoDoc.objects.create(
-            doc_url = url,
-            doc_name =document_title,
-            upload_by = user,
-            meeting_date = temp_meetting_date
+        doc_obj = Document.objects.create(
+            file_url = url,
+            filename =document_title,
+            uploaded_by = user,
+            meeting_date = temp_meetting_date,
+            present_members = members_present
         )
 
         doc_obj.save()
 
 
         saved.append({"name": f.name, "url": url, "path": path})
+        document_id = doc_obj.document_id
+        process_uploaded_document_task.delay(document_id)
 
     if not saved and errors:
         return Response(
@@ -230,8 +236,8 @@ def get_all_docs_by_user(request):
         status= status.HTTP_401_UNAUTHORIZED,
         )
     
-    documents = current_user.DemoDocs.order_by("-created_at")[:5]
-    documents_serializer = DemoDocSerializer(documents,many=True)
+    documents = Document.objects.filter(uploaded_by= current_user).order_by("-uploaded_at")[:5]
+    documents_serializer = DocumentSerializer(documents,many=True)
     return Response({
         "documents":documents_serializer.data,
     },
@@ -252,14 +258,22 @@ def get_file_path_from_url(url):
 def delete_document(request):
     document_id = request.data.get("doc_id")
 
-    document = DemoDoc.objects.filter(doc_id=document_id).first()
+    if not document_id:
+        return Response(
+            {
+                "error":"Document Id Should be Provided"
+            },
+            status = status.HTTP_401_UNAUTHORIZED
+        )
+
+    document = Document.objects.filter(document_id=document_id).first()
     if not document:
         return Response(
             {"error": "Document not found"},
             status=status.HTTP_404_NOT_FOUND
         )
 
-    document_url = document.doc_url
+    document_url = document.file_url
     file_path = get_file_path_from_url(document_url)
     
     if os.path.exists(file_path):

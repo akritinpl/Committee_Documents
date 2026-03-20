@@ -1,12 +1,25 @@
 from celery import shared_task
 from .models import Document
 from .services.ingestion_service import DocumentIngestionService
+from urllib.parse import urlparse
+from django.conf import settings
+
 import logging
+import os
 
 logger = logging.getLogger(__name__)
 
-@shared_task
-def process_uploaded_document_task(document_id):
+#helped method for getting file path
+def get_file_path_from_url(url):
+    parsed = urlparse(url)
+    path = parsed.path.lstrip("/")
+    if path.startswith(settings.MEDIA_URL.lstrip("/")):
+        path = path[len(settings.MEDIA_URL.lstrip("/")):]
+    full_path = os.path.join(settings.MEDIA_ROOT, path)
+    return full_path
+
+@shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=3)
+def process_uploaded_document_task(self,document_id):
     """
     Celery background worker that extracts text and courses from a newly uploaded PDF.
     """
@@ -20,11 +33,14 @@ def process_uploaded_document_task(document_id):
 
         # Initialize the service and process the single file
         service = DocumentIngestionService()
-        results = service.process_single_file(doc.file.path, document_instance=doc)
+        file_path = get_file_path_from_url(doc.file_url)
+      
+        results = service.process_single_file(file_path, document_instance=doc)
 
         # Save the results (Chunks, Courses) to PostgreSQL
         if results:
             for chunk_data in results:
+                print(chunk_data)
                 # TODO: Phase 2 - Database Integration & RAG Setup
                 # -----------------------------------------------------------
                 # 1. Generate Vector Embeddings (For AI Semantic Search):
@@ -43,9 +59,8 @@ def process_uploaded_document_task(document_id):
                 #
                 # 4. Save the Vector:
                 #    - Store the vector array from Step 1 into a pgvector `VectorField` on the Chunk model.
-                # -----------------------------------------------------------
-                pass
-
+                # -----------------------------------------------------------   
+        
         doc.status = 'COMPLETED'
         doc.save()
         logger.info(f"Successfully processed Document ID: {document_id}")
@@ -55,3 +70,5 @@ def process_uploaded_document_task(document_id):
         if 'doc' in locals():
             doc.status = 'FAILED'
             doc.save()
+
+        raise e

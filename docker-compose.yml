@@ -47,6 +47,7 @@ services:
     volumes:
       - ./comittee_documents_server:/app
       - docling_models:/app/model_cache
+      - media_data:/media
     env_file:
       - ./comittee_documents_server/.env
     environment:

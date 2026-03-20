@@ -27,6 +27,7 @@ class DocumentIngestionService:
         self.api_key = os.environ.get("OPENROUTER_API_KEY")
         if not self.api_key:
             print("WARNING: OPENROUTER_API_KEY is missing from environment variables.")
+            return
             
         self.llm_client = OpenAI(
             base_url="https://openrouter.ai/api/v1",
