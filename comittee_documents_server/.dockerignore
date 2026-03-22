@@ -21,6 +21,3 @@ model_cache/
 # Local PDFs
 sample_pdfs/
 historical_archives/
-
-# SQLite databases
-db.sqlite3

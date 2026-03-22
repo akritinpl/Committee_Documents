@@ -55,7 +55,7 @@ class Chunk(models.Model):
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="chunks")
     chunk_index = models.IntegerField()
     text = models.TextField()
-    embedding = VectorField(dimensions=1536, null=True, blank=True) 
+    embedding = VectorField(dimensions=4096, null=True, blank=True) 
     mentioned_courses = models.ManyToManyField(Course, related_name="mentioned_in_chunks", blank=True)
 
     def __str__(self):
