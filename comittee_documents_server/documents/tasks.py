@@ -37,29 +37,9 @@ def process_uploaded_document_task(self,document_id):
       
         results = service.process_single_file(file_path, document_instance=doc)
 
-        # Save the results (Chunks, Courses) to PostgreSQL
+        # Save the results to PostgreSQL
         if results:
-            for chunk_data in results:
-                print(chunk_data)
-                # TODO: Phase 2 - Database Integration & RAG Setup
-                # -----------------------------------------------------------
-                # 1. Generate Vector Embeddings (For AI Semantic Search):
-                #    - Pass `chunk_data['text']` to an embedding model (e.g., OpenAI text-embedding-3-small).
-                #    - Retrieve the resulting float array (vector).
-                #
-                # 2. Save the Text Chunk:
-                #    - Create a new `Chunk` database record (requires building the Chunk model in models.py).
-                #    - Foreign Key link: `document=doc`
-                #    - Store metadata: `chunk_index=chunk_data['chunk_index']`
-                #    - Store content: `text=chunk_data['text']`
-                #
-                # 3. Save the Matched Courses:
-                #    - `chunk_data['courses']` is a list of dicts (e.g., [{"subject": "HIST", "number": "105", "status": "EXACT_CODE_MATCH"}]).
-                #    - Iterate through the list and create separate `Course` DB records linked to this Chunk.
-                #
-                # 4. Save the Vector:
-                #    - Store the vector array from Step 1 into a pgvector `VectorField` on the Chunk model.
-                # -----------------------------------------------------------   
+            service.save_ingestion_results(doc, results)
         
         doc.status = 'COMPLETED'
         doc.save()

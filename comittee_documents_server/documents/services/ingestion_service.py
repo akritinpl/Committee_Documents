@@ -9,6 +9,8 @@ from openai import OpenAI
 from django.conf import settings
 from docling.document_converter import DocumentConverter
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from documents.models import Chunk, Course
+from django.db import transaction
 
 class DocumentIngestionService:
     def __init__(self):
@@ -103,10 +105,6 @@ class DocumentIngestionService:
                     "courses": identified_courses
                 }
                 all_results.append(chunk_data)
-                
-                # TODO: Save `chunk_data` to the PostgreSQL / pgvector DB here
-                # if document_instance:
-                #    Chunk.objects.create(document=document_instance, text=chunk_text, ...)
 
         return all_results
 
@@ -279,3 +277,41 @@ class DocumentIngestionService:
             print(f"Warning: Issue loading {class_list_csv}: {e}")
 
         return official_data
+    
+    def save_ingestion_results(self, document, results):
+        """
+        Handles the database persistence for a processed document.
+        Wraps the operation in a transaction to ensure no partial data is saved.
+        """
+        try:
+            with transaction.atomic():
+                for chunk_data in results:
+                    # Create the Chunk
+                    chunk = Chunk.objects.create(
+                        document=document,
+                        chunk_index=chunk_data['chunk_index'],
+                        text=chunk_data['text']
+                    )
+
+                    # Link matched courses (ManyToMany)
+                    for course_info in chunk_data['courses']:
+                        if course_info.get("status") in ["EXACT_CODE_MATCH", "FUZZY_TITLE_MATCH"]:
+                            subject = course_info.get('subject')
+                            try:
+                                number = int(course_info.get('number'))
+                            except (ValueError, TypeError):
+                                continue
+
+                            course = Course.objects.filter(
+                                subject=subject, 
+                                number=number
+                            ).first()
+                            
+                            if course:
+                                chunk.mentioned_courses.add(course)
+                                
+            print(f"Successfully saved {len(results)} chunks for {document.filename}")
+            
+        except Exception as e:
+            print(f"Error during database persistence for {document.filename}: {e}")
+            raise e
