@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "testapi1",
     "usermanagement",
     "documents",
+    "uploadmanagement",
 ]
 
 MIDDLEWARE = [
@@ -149,6 +150,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = '/media'
 
 
 REST_FRAMEWORK = {
@@ -158,12 +161,20 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'usermanagement.utils.utils.custom_exception_handler',
 }
 
-'''For login:'''
- 
-SIMPLE_JWT = {
+# --- CELERY CONFIGURATION ---
+# Points Celery to the Redis container
+CELERY_BROKER_URL = 'redis://redis:6379/0'
+CELERY_RESULT_BACKEND = 'redis://redis:6379/0'
+
+# Accepts the message formats Celery uses
+CELERY_ACCEPT_CONTENT = ['application/json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+
+
+SIMPLE_JWT ={
     'USER_ID_FIELD': 'user_id',       
     'USER_ID_CLAIM': 'user_id',
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
 }
-

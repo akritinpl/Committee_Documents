@@ -39,7 +39,7 @@ function Auth() {
     try {
       const res = await api.post('/login', { email, password });
       login(
-        { user_id: res.data.user_id, email: res.data.email, first_name: res.data.first_name, last_name: res.data.last_name },
+        {email: res.data.email, first_name: res.data.first_name, last_name: res.data.last_name, isStaff:res.data.isStaff},
         res.data.token.access
       );
       navigate('/chat');

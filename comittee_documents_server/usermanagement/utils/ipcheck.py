@@ -13,6 +13,7 @@ def get_client_ip(request):
         return forwarded.split(',')[0].strip()
     return request.META.get('REMOTE_ADDR')
 
+
 def check_campus_ip(ip):
     try:
         user_ip = ipaddress.ip_address(ip)

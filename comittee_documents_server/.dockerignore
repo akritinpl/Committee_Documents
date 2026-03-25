@@ -1,6 +1,23 @@
-venv/
-.env
+# Python ignores
 __pycache__/
-*.pyc
-db.sqlite3
-.git
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.env/
+.venv/
+
+# AI Model Caches
+model_cache/
+.cache/
+
+# Git and IDE
+.git/
+.vscode/
+.idea/
+
+# Local PDFs
+sample_pdfs/
+historical_archives/
