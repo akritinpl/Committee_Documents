@@ -9,6 +9,9 @@ from openai import OpenAI
 from django.conf import settings
 from docling.document_converter import DocumentConverter
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from documents.models import Chunk, Course
+from .text_embeddings import TextEmbeddings
+from django.db import transaction, IntegrityError
 
 class DocumentIngestionService:
     def __init__(self):
@@ -62,32 +65,24 @@ class DocumentIngestionService:
     # ==========================================
 
     def _process_files(self, file_paths: list, document_instance=None):
-        """Core pipeline: Extract -> Chunk -> Extract Courses -> Match -> Save"""
+        """Extracts text, chunks it, extracts courses, and generates embeddings."""
         all_results = []
-        
-        # Multi-core Docling Extraction
         results_iterator = self.converter.convert_all(file_paths)
 
         for result in results_iterator:
             if result.document is None:
-                print(f"Failed to extract: {result.input.file}")
                 continue
 
             file_name = Path(result.input.file).stem
-            print(f"Processing & Chunking: {file_name}...")
-            
             filtered_text_blocks = []
             
-            # Skip pages 1 and 2
             for item, _ in result.document.iterate_items():
                 if hasattr(item, "prov") and item.prov and item.prov[0].page_no > 2:
-                    
                     if hasattr(item, "export_to_markdown"):
                         try:
                             filtered_text_blocks.append(item.export_to_markdown())
                         except TypeError:
                             filtered_text_blocks.append(item.export_to_markdown(result.document))
-                    
                     elif hasattr(item, "text"):
                         filtered_text_blocks.append(item.text)
             
@@ -98,18 +93,26 @@ class DocumentIngestionService:
                 if not chunk_text.strip():
                     continue
                 
-                # Run the LLM Course Extraction
                 identified_courses = self._extract_and_match_courses(chunk_text)
                 
-                chunk_data = {
+                all_results.append({
                     "file_name": file_name,
                     "chunk_index": i + 1,
                     "text": chunk_text,
-                    "courses": identified_courses
-                }
-                all_results.append(chunk_data)
-                
-                
+                    "courses": identified_courses,
+                    "embedding": None
+                })
+
+        # Generate Embeddings in bulk
+        if all_results:
+            texts = [c["text"] for c in all_results]
+            embed_res = self.embeddings_service.chunk_embeddings_query(texts)
+            
+            if embed_res["success"]:
+                for idx, chunk_data in enumerate(all_results):
+                    chunk_data["embedding"] = embed_res["data"][idx]
+            else:
+                print("Warning: Bulk embedding generation failed.")
 
         return all_results
 
@@ -282,3 +285,41 @@ class DocumentIngestionService:
             print(f"Warning: Issue loading {class_list_csv}: {e}")
 
         return official_data
+    
+    def save_ingestion_results(self, document, results):
+        """Saves pre-processed results with embeddings and courses to DB."""
+        try:
+            with transaction.atomic():
+                # Cleanup existing chunks to avoid duplicates
+                Chunk.objects.filter(document=document).delete()
+
+                for chunk_data in results:
+                    course_objs = []
+                    for course in chunk_data["courses"]:
+                        if course["status"] in ["EXACT_CODE_MATCH", "FUZZY_TITLE_MATCH"]:
+                            try:
+                                course_num = int(course["number"])
+                                obj, _ = Course.objects.get_or_create(
+                                    subject=course["subject"],
+                                    number=course_num,
+                                    defaults={"title": course["title"]}
+                                )
+                                course_objs.append(obj)
+                            except (ValueError, TypeError, IntegrityError):
+                                continue
+
+                    new_chunk = Chunk.objects.create(
+                        document=document,
+                        chunk_index=chunk_data["chunk_index"],
+                        text=chunk_data["text"],
+                        embedding=chunk_data.get("embedding")
+                    )
+                    
+                    if course_objs:
+                        new_chunk.mentioned_courses.set(course_objs)
+                                
+            print(f"Successfully saved {len(results)} chunks for {document.filename}")
+            
+        except Exception as e:
+            print(f"Database persistence error for {document.filename}: {e}")
+            raise e
