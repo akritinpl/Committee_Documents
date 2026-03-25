@@ -1,4 +1,5 @@
 const BASE_URL = 'http://localhost:8000/authentication/v1';
+const UPLOAD_URL = 'http://localhost:8000/upload/v1';
 
 async function handleResponse(response) {
   const data = await response.json();
@@ -43,6 +44,37 @@ const api = {
 
     return handleResponse(response);
   },
+
+  // Upload PDFs (multipart/form-data). Requires auth token. Returns { data: { urls, files } }.
+  uploadPdfs: async (formData, token) => {
+    const response = await fetch(`${UPLOAD_URL}/upload`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+
+  fetchPdfs: async (formData, token) => {
+    const response = await fetch(`${UPLOAD_URL}/fetchdocs`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+      credentials: 'include'
+    });
+    return handleResponse(response)
+  },
+
+  deletePdf: async (formData, token) => {
+    const response = await fetch(`${UPLOAD_URL}/deletedoc`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+      credentials: 'include'
+    });
+    return handleResponse(response)
+  }
 };
 
 export default api;

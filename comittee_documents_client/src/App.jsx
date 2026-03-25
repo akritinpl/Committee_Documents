@@ -1,23 +1,24 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { useEffect, useState } from "react";
 import Auth from "./pages/Auth";
 import Signup from "./pages/Signup";
 import ResetPassword from "./pages/ResetPassword";
-import { useAuth } from './context/AuthContext';
-import Search from "./pages/Search";
 import Chat from "./pages/Chat";
+import Upload from "./pages/upload";
+import Search from "./pages/Search";
+import { useAuth } from "./context/AuthContext";
+import {ToastContainer} from "react-toastify";
+import { useEffect, useState } from "react";
 
-// Server side validation
 function App() {
   const { user } = useAuth();
   const [onCampus, setOnCampus] = useState(null);  // null = still checking
-
+  
   useEffect(() => {
-    fetch('/api/checkip/')
+    fetch('/authentication/v1/checkip/')
       .then(res => res.json())
       .then(data => setOnCampus(data.on_campus))
       .catch(() => setOnCampus(false));
-}, []);
+  }, []);
 
   // still checking IP — show nothing until we know
   if (onCampus === null) {
@@ -29,6 +30,7 @@ function App() {
   }
 
   return (
+    <>
     <BrowserRouter>
       <Routes>
 
@@ -48,45 +50,35 @@ function App() {
           }
         />
 
-        {/* Login: skip if already logged in */}
+        {/* Auth pages: if already logged in, always go to chat */}
         <Route
           path="/login"
           element={user ? <Navigate to="/chat" replace /> : <Auth />}
         />
 
-        {/* Signup: skip if already logged in */}
         <Route
           path="/signup"
           element={user ? <Navigate to="/chat" replace /> : <Signup />}
         />
 
-        {/* Reset password: always accessible */}
         <Route path="/reset-password" element={<ResetPassword />} />
-
-        {/* Search: accessible on campus with or without login
-            Off campus users must log in first */}
-        <Route
-          path="/search"
-          element={
-            user || onCampus
-              ? <Search />   
-              : <Navigate to="/login" replace />
-          }
-        />
-
-        {/* Chat: requires login */}
         <Route
           path="/chat"
-          element={
-            user
-              ? <Chat />   
-              : <Navigate to="/login" replace />
-          }
+          element={user ? <Chat /> : <Navigate to="/login" />}
         />
-
+        <Route
+          path="/upload"
+          element={user ? <Upload /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/search"
+          element={user || onCampus ? <Search /> : <Navigate to="/login" replace />}
+        />
       </Routes>
     </BrowserRouter>
+    <ToastContainer position='top-right' autoClose={3000}/>
+    </>
   );
 }
-
+      
 export default App;
