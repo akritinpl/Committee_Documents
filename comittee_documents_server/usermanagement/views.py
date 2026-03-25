@@ -1,9 +1,8 @@
 import random
 import string
 from datetime import timedelta
-from django.shortcuts import render
 from django.utils import timezone
-from django.core.mail import EmailMessage, send_mail
+from django.core.mail import EmailMessage
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
@@ -253,7 +252,8 @@ def login(request):
                     "last_name": user.last_name,
                     "token":{
                         "access": str(refresh_token.access_token),
-                    }
+                    },
+                    "isStaff":user.is_staff
                 },
                 status=status.HTTP_200_OK
             )
@@ -265,6 +265,7 @@ def login(request):
                 secure = False, #TODO: Make it True in the production
                 samesite= None,
                 path = "api/token/refresh",
+                max_age=7*60*60*24
             )
 
             return response
@@ -460,4 +461,27 @@ def protected_view(request):
     return Response(
         {'message': 'This is a protected view. You are authenticated.'},
         status=status.HTTP_200_OK
+    )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def is_staff(request):
+    current_user_email = request.data.get('email')
+    user = CustomUser.objects.filter(email = current_user_email).first()
+
+    if not user:
+        return Response(
+            {
+                "error":"Unauthorized Access"
+            },
+            status= status.HTTP_401_UNAUTHORIZED
+        )
+    
+    isStaff = user.is_staff
+
+    return Response(
+        {
+            'isStaff':isStaff
+        }
     )

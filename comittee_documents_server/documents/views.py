@@ -1,3 +1,2 @@
-from django.shortcuts import render
-
-# Create your views here.
+from .models import Document
+from .tasks import process_uploaded_document_task
