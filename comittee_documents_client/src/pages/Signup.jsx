@@ -7,18 +7,20 @@ const otpStyles = `
   .otp-inputs { display: flex; gap: 10px; justify-content: center; margin-bottom: 28px; }
   .otp-input {
     width: 52px; height: 56px; text-align: center; font-size: 22px; font-weight: 600;
-    color: #043371; border: 1.5px solid #C0C0C0; border-radius: 10px;
-    background: #F5F5F5; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    color: #0f2444; border: 1.5px solid #e5e7eb; border-radius: 10px;
+    background: #fafafa; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    font-family: 'Inter', sans-serif;
   }
-  .otp-input:focus { border-color: #CC4E00; box-shadow: 0 0 0 3px rgba(204,78,0,0.08); background: #fff; }
-  .otp-input.filled { border-color: #043371; background: #fff; }
+  .otp-input:focus { border-color: #e8632a; box-shadow: 0 0 0 3px rgba(232,99,42,0.08); background: #fff; }
+  .otp-input.filled { border-color: #0f2444; background: #fff; }
 `;
 
-const inputClass = "w-full px-4 py-2.5 rounded-lg border border-silver bg-alabaster text-sm text-black placeholder-silver outline-none focus:border-orange focus:ring-2 focus:ring-orange/10 focus:bg-white transition";
-const labelClass = "text-xs font-semibold text-navy uppercase tracking-widest font-heading";
+const inputClass = "w-full px-4 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-sm text-blue-950 placeholder-gray-300 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 focus:bg-white transition";
+const labelClass = "text-xs font-semibold text-blue-950 uppercase tracking-widest";
+const btnClass = "w-full py-2.5 mt-1 bg-orange-500 hover:bg-orange-600 active:scale-[0.98] text-white text-sm font-semibold rounded-lg shadow-sm shadow-orange-200 transition disabled:opacity-50 disabled:cursor-not-allowed";
 
 function Signup() {
-  // step: request-otp | verify-otp | details
+  // step: request-otp | verify-otp | details for signup
   const [step, setStep] = useState('request-otp');
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
@@ -44,15 +46,17 @@ function Signup() {
   // auto-redirect when OTP expires after 5 minutes
   useEffect(() => {
     if (step !== 'verify-otp') return;
+
     const expiry = setTimeout(() => {
       setOtp(['', '', '', '', '', '']);
       setApiError('Your OTP has expired. Please sign up again.');
       goTo('request-otp');
-    }, 5 * 60 * 1000);
+    }, 5 * 60 * 1000); // 5 minutes
+
     return () => clearTimeout(expiry);
   }, [step]);
 
-  // ── Request OTP ──────────────────────────────
+  // Request OTP
   const handleRequestOtp = async (e) => {
     e.preventDefault();
     if (!signupEmail.trim()) { setApiError('Email is required'); return; }
@@ -67,7 +71,7 @@ function Signup() {
     } finally { setLoading(false); }
   };
 
-  // ── Verify OTP ───────────────────────────────
+  // Verify OTP
   const handleOtpChange = (val, index) => {
     if (!/^[0-9]*$/.test(val)) return;
     const newOtp = [...otp];
@@ -109,6 +113,7 @@ function Signup() {
     const interval = setInterval(() => {
       setResendTimer((t) => { if (t <= 1) { clearInterval(interval); return 0; } return t - 1; });
     }, 1000);
+
     try {
       await api.post('/resend-otp', { email: signupEmail });
     } catch (err) {
@@ -124,7 +129,7 @@ function Signup() {
     }
   };
 
-  // ── Details ──────────────────────────────────
+  // Details for signup
   const validatePassword = (pw) => {
     const rules = [];
     if (pw.length < 8) rules.push('At least 8 characters');
@@ -162,6 +167,8 @@ function Signup() {
         first_name: details.firstName,
         last_name: details.lastName,
       });
+  
+      // auto-login after signup
       const loginRes = await api.post('/login', {
         email: signupEmail,
         password: details.password,
@@ -184,69 +191,55 @@ function Signup() {
   const strength = getStrength();
 
   return (
-    <div className="min-h-screen bg-alabaster flex items-center justify-center px-4 py-10">
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-10">
       <style>{otpStyles}</style>
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-md overflow-hidden">
         <div className="px-8 py-10">
 
           {/* Logo */}
           <div className="flex items-center gap-2.5 mb-8">
-            <div className="w-9 h-9 bg-navy rounded-lg flex items-center justify-center">
-              <span className="text-orange font-bold text-sm">C</span>
+            <div className="w-9 h-9 bg-blue-950 rounded-lg flex items-center justify-center">
+              <span className="text-orange-400 font-bold text-sm">C</span>
             </div>
-            <span className="text-navy font-semibold text-lg tracking-wide">APPC ChatBot</span>
+            <span className="text-blue-950 font-semibold text-lg tracking-wide">APPC ChatBot</span>
           </div>
 
-          {/* API error banner */}
           {apiError && (
-            <div className="mb-4 px-4 py-2.5 bg-red/10 border border-red/30 rounded-lg">
-              <p className="text-red text-xs">{apiError}</p>
+            <div className="mb-4 px-4 py-2.5 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-500 text-xs">{apiError}</p>
             </div>
           )}
 
-          {/* ── Step 1: Request OTP ── */}
+          {/* Request OTP */}
           {step === 'request-otp' && (
             <>
-              <button
-                onClick={() => navigate('/login')}
-                className="text-xs text-grey hover:text-navy mb-6 flex items-center gap-1 transition-colors"
-              >
+              <button onClick={() => navigate('/login')} className="text-xs text-gray-400 hover:text-blue-950 mb-6 flex items-center gap-1 transition-colors">
                 ← Back to login
               </button>
-              <h2 className="text-2xl font-bold text-navy mb-1">Create an account</h2>
-              <p className="text-sm text-grey mb-8">Enter your Gettysburg email to get started.</p>
+              <h2 className="text-2xl font-bold text-blue-950 mb-1">Create an account</h2>
+              <p className="text-sm text-gray-400 mb-8">Enter your Gettysburg email to get started.</p>
 
               <form onSubmit={handleRequestOtp} className="flex flex-col gap-5">
                 <div className="flex flex-col gap-1.5">
                   <label className={labelClass}>Gettysburg Email</label>
-                  <input
-                    type="email"
-                    value={signupEmail}
-                    onChange={e => setSignupEmail(e.target.value)}
-                    placeholder="you@gettysburg.edu"
-                    className={inputClass}
-                  />
+                  <input type="email" value={signupEmail} onChange={e => setSignupEmail(e.target.value)} placeholder="you@gettysburg.edu" className={inputClass} />
                 </div>
-                <button type="submit" disabled={loading} className="btn-primary">
+                <button type="submit" disabled={loading} className={btnClass}>
                   {loading ? 'Sending OTP...' : 'Continue →'}
                 </button>
               </form>
             </>
           )}
 
-          {/* ── Step 2: Verify OTP ── */}
+          {/* Verify OTP */}
           {step === 'verify-otp' && (
             <>
-              <button
-                onClick={() => goTo('request-otp')}
-                className="text-xs text-grey hover:text-navy mb-6 flex items-center gap-1 transition-colors"
-              >
+              <button onClick={() => goTo('request-otp')} className="text-xs text-gray-400 hover:text-blue-950 mb-6 flex items-center gap-1 transition-colors">
                 ← Back
               </button>
-              <h2 className="text-2xl font-bold text-navy mb-1">Check your email</h2>
-              <p className="text-sm text-grey mb-8">
-                We sent a 6-digit code to{' '}
-                <span className="text-navy font-medium">{signupEmail}</span>. It expires in 5 minutes.
+              <h2 className="text-2xl font-bold text-blue-950 mb-1">Check your email</h2>
+              <p className="text-sm text-gray-400 mb-8">
+                We sent a 6-digit code to <span className="text-blue-950 font-medium">{signupEmail}</span>. It expires in 5 minutes.
               </p>
 
               <form onSubmit={handleVerifyOtp}>
@@ -266,117 +259,69 @@ function Signup() {
                   ))}
                 </div>
 
-                {otpError && (
-                  <p className="text-red text-xs text-center mb-4">{otpError}</p>
-                )}
+                {otpError && <p className="text-red-500 text-xs text-center mb-4">{otpError}</p>}
 
-                <button
-                  type="submit"
-                  disabled={otp.join('').length < 6 || loading}
-                  className="btn-primary"
-                >
+                <button type="submit" disabled={otp.join('').length < 6 || loading} className={btnClass}>
                   {loading ? 'Verifying...' : 'Verify →'}
                 </button>
               </form>
 
-              <div className="mt-5 text-center text-sm text-grey">
+              <div className="mt-5 text-center text-sm text-gray-400">
                 Didn't receive it?{' '}
-                <button
-                  onClick={handleResendOtp}
-                  disabled={resendTimer > 0}
-                  className="text-orange font-medium hover:opacity-75 disabled:text-grey transition-opacity"
-                >
+                <button onClick={handleResendOtp} disabled={resendTimer > 0} className="text-orange-500 font-medium hover:text-orange-600 disabled:text-gray-400 transition-colors">
                   {resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend code'}
                 </button>
               </div>
             </>
           )}
 
-          {/* ── Step 3: Details ── */}
+          {/* Details */}
           {step === 'details' && (
             <>
-              <button
-                onClick={() => goTo('verify-otp')}
-                className="text-xs text-grey hover:text-navy mb-6 flex items-center gap-1 transition-colors"
-              >
+              <button onClick={() => goTo('verify-otp')} className="text-xs text-gray-400 hover:text-blue-950 mb-6 flex items-center gap-1 transition-colors">
                 ← Back
               </button>
-              <h2 className="text-2xl font-bold text-navy mb-1">Complete your profile</h2>
-              <p className="text-sm text-grey mb-8">Almost there! Just a few more details.</p>
+              <h2 className="text-2xl font-bold text-blue-950 mb-1">Complete your profile</h2>
+              <p className="text-sm text-gray-400 mb-8">Almost there! Just a few more details.</p>
 
               <form onSubmit={handleDetailsSubmit} className="flex flex-col gap-4">
-
-                {/* First / Last name */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label className={labelClass}>First Name</label>
-                    <input
-                      type="text"
-                      value={details.firstName}
-                      onChange={e => setDetails({ ...details, firstName: e.target.value })}
-                      placeholder="Jane"
-                      className={inputClass}
-                    />
-                    {detailErrors.firstName && (
-                      <span className="text-red text-xs">{detailErrors.firstName}</span>
-                    )}
+                    <input type="text" value={details.firstName} onChange={e => setDetails({ ...details, firstName: e.target.value })} placeholder="Jane" className={inputClass} />
+                    {detailErrors.firstName && <span className="text-red-500 text-xs">{detailErrors.firstName}</span>}
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label className={labelClass}>Last Name</label>
-                    <input
-                      type="text"
-                      value={details.lastName}
-                      onChange={e => setDetails({ ...details, lastName: e.target.value })}
-                      placeholder="Doe"
-                      className={inputClass}
-                    />
-                    {detailErrors.lastName && (
-                      <span className="text-red text-xs">{detailErrors.lastName}</span>
-                    )}
+                    <input type="text" value={details.lastName} onChange={e => setDetails({ ...details, lastName: e.target.value })} placeholder="Doe" className={inputClass} />
+                    {detailErrors.lastName && <span className="text-red-500 text-xs">{detailErrors.lastName}</span>}
                   </div>
                 </div>
 
-                {/* Password */}
                 <div className="flex flex-col gap-1.5">
                   <label className={labelClass}>Password</label>
-                  <input
-                    type="password"
-                    value={details.password}
-                    onChange={e => setDetails({ ...details, password: e.target.value })}
-                    placeholder="Create a password"
-                    className={inputClass}
-                  />
+                  <input type="password" value={details.password} onChange={e => setDetails({ ...details, password: e.target.value })} placeholder="Create a password" className={inputClass} />
                   {details.password && (
                     <>
                       {strength && (
                         <>
                           <div className="flex gap-1 mt-1">
                             {[1, 2, 3].map(i => (
-                              <div
-                                key={i}
-                                className="h-1 flex-1 rounded-full transition-all"
-                                style={{ background: i <= strength.level ? strength.color : '#C0C0C0' }}
-                              />
+                              <div key={i} className="h-1 flex-1 rounded-full transition-all" style={{ background: i <= strength.level ? strength.color : '#e5e7eb' }} />
                             ))}
                           </div>
-                          <span className="text-xs font-medium mt-1" style={{ color: strength.color }}>
-                            {strength.label}
-                          </span>
+                          <span className="text-xs font-medium mt-1" style={{ color: strength.color }}>{strength.label}</span>
                         </>
                       )}
                       <ul className="mt-2 flex flex-col gap-1">
                         {[
-                          { rule: details.password.length >= 8,        label: 'At least 8 characters' },
-                          { rule: /[A-Z]/.test(details.password),       label: 'At least one uppercase letter' },
-                          { rule: /[a-z]/.test(details.password),       label: 'At least one lowercase letter' },
-                          { rule: /[0-9]/.test(details.password),       label: 'At least one number' },
-                          { rule: /[!@#$%^&*]/.test(details.password),  label: 'At least one special character (!@#$%^&*)' },
+                          { rule: details.password.length >= 8, label: 'At least 8 characters' },
+                          { rule: /[A-Z]/.test(details.password), label: 'At least one uppercase letter' },
+                          { rule: /[a-z]/.test(details.password), label: 'At least one lowercase letter' },
+                          { rule: /[0-9]/.test(details.password), label: 'At least one number' },
+                          { rule: /[!@#$%^&*]/.test(details.password), label: 'At least one special character (!@#$%^&*)' },
                         ].map((item, i) => (
-                          <li
-                            key={i}
-                            className="text-xs flex items-center gap-1.5"
-                            style={{ color: item.rule ? '#16a34a' : '#747474' }}
-                          >
+                          <li key={i} className="text-xs flex items-center gap-1.5" style={{ color: item.rule ? '#16a34a' : '#9ca3af' }}>
                             {item.rule ? '✓' : '•'} {item.label}
                           </li>
                         ))}
@@ -385,25 +330,15 @@ function Signup() {
                   )}
                 </div>
 
-                {/* Confirm password */}
                 <div className="flex flex-col gap-1.5">
                   <label className={labelClass}>Confirm Password</label>
-                  <input
-                    type="password"
-                    value={details.confirmPassword}
-                    onChange={e => setDetails({ ...details, confirmPassword: e.target.value })}
-                    placeholder="Re-enter your password"
-                    className={inputClass}
-                  />
-                  {detailErrors.confirmPassword && (
-                    <span className="text-red text-xs">{detailErrors.confirmPassword}</span>
-                  )}
+                  <input type="password" value={details.confirmPassword} onChange={e => setDetails({ ...details, confirmPassword: e.target.value })} placeholder="Re-enter your password" className={inputClass} />
+                  {detailErrors.confirmPassword && <span className="text-red-500 text-xs">{detailErrors.confirmPassword}</span>}
                 </div>
 
-                <button type="submit" disabled={loading} className="btn-primary">
+                <button type="submit" disabled={loading} className={btnClass}>
                   {loading ? 'Creating account...' : 'Create Account →'}
                 </button>
-
               </form>
             </>
           )}
