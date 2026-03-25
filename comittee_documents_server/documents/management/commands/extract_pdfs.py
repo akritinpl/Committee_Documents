@@ -1,7 +1,10 @@
 import os
+from collections import defaultdict
 from django.core.management.base import BaseCommand
 from django.conf import settings
+from django.db import transaction
 from documents.services.ingestion_service import DocumentIngestionService
+from documents.models import Document
 
 class Command(BaseCommand):
     help = 'Batch extracts text and courses from PDFs in a folder and saves to the database'
@@ -25,14 +28,13 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(f"Starting batch ingestion from: {pdf_dir}"))
 
-        # Initialize the service (Loads the heavy AI models for text extraction and CSVs ONCE)
         try:
             service = DocumentIngestionService()
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"Failed to initialize service: {e}"))
             return
 
-        # Process the entire folder using docling's multi-core convert_all()
+        # Process the entire folder
         results = service.process_batch_folder(pdf_dir)
 
         if not results:
@@ -41,19 +43,29 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(f"Successfully generated {len(results)} chunks!"))
 
-        # Save to PostgreSQL (Draft implementation)
-        self.stdout.write("Saving results to the database...")
+        # Group the flat results list by file_name so we can save per Document
+        self.stdout.write("Grouping results by file and saving to database...")
+        grouped_results = defaultdict(list)
         for chunk_data in results:
-            # TODO: Integrate with the specific Django models (Document, Chunk)
-            # Example:
-            # doc_record, _ = Document.objects.get_or_create(filename=chunk_data['file_name'])
-            # Chunk.objects.create(
-            #     document=doc_record,
-            #     text=chunk_data['text'],
-            #     chunk_index=chunk_data['chunk_index'],
-            #     # Store the JSON array of courses as metadata
-            #     courses_metadata=chunk_data['courses'] 
-            # )
-            pass
+            grouped_results[chunk_data['file_name']].append(chunk_data)
+
+        # Save to PostgreSQL per Document
+        for file_name, file_chunks in grouped_results.items():
+            doc_record, created = Document.objects.get_or_create(filename=file_name)
+            doc_record.status = 'PROCESSING'
+            doc_record.save()
+            
+            try:
+                with transaction.atomic():
+                    service.save_ingestion_results(doc_record, file_chunks)
+                    doc_record.status = 'COMPLETED'
+                    doc_record.save()
+                
+                self.stdout.write(self.style.SUCCESS(f" - Saved and completed: {file_name}"))
+                
+            except Exception as e:
+                doc_record.status = 'FAILED'
+                doc_record.save()
+                self.stdout.write(self.style.ERROR(f" - Failed to save {file_name}: {e}"))
 
         self.stdout.write(self.style.SUCCESS('Batch ingestion complete!'))
