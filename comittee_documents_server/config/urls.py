@@ -17,7 +17,7 @@ Including another URLconf
 from django.urls import path, include
 from django.contrib import admin
 from django.urls import path
-from utils.ipcheck import check_ip
+from ipcheck import check_ip
 
 urlpatterns = [
     path('admin/', admin.site.urls),
