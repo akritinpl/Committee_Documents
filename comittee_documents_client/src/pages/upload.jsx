@@ -219,7 +219,7 @@ function Upload() {
                     rel="noopener noreferrer"
                     className="text-sm font-bold text-blue-950 hover:underline"
                   >
-                    {document.document_id}
+                    {document.filename}
                   </a>
 
                   <span className="text-xs text-gray-500">

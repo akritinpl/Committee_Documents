@@ -104,9 +104,7 @@ class DocumentIngestionService:
                 }
                 all_results.append(chunk_data)
                 
-                # TODO: Save `chunk_data` to the PostgreSQL / pgvector DB here
-                # if document_instance:
-                #    Chunk.objects.create(document=document_instance, text=chunk_text, ...)
+                
 
         return all_results
 

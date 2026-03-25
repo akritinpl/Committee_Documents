@@ -4,7 +4,7 @@ from .services.ingestion_service import DocumentIngestionService
 from .services.text_embeddings import TextEmbeddings
 from urllib.parse import urlparse
 from django.conf import settings
-from django.db.models import Q
+from django.db import IntegrityError
 
 import logging
 import os
@@ -23,65 +23,51 @@ def get_file_path_from_url(url):
 
 def _course_obj_creation(all_courses_data):
 
-    courses_obj_created = []
-    
-    unique_keys = set()
-    unique_courses_map = dict()
+    logger.info("Saving Courses in the documents")
+    unique_courses_map = list()
     
     if len(all_courses_data)>0:
 
         for course in all_courses_data:
+            course_status = course["status"]
 
-            course_subject = course["subject"]
-            course_number = course["number"]
-            course_title = course["title"]
+            if course_status in ["EXACT_CODE_MATCH","FUZZY_TITLE_MATCH"]:
 
-            unique_keys.add((course_subject,course_number))
+                course_subject = course["subject"]
+                course_number = course["number"]
+                course_title = course["title"]
 
-            temp_course_obj = Course(
-                subject = course_subject,
-                number = course_number,
-                title = course_title
-            )
+                try:
 
-            courses_obj_created.append(temp_course_obj)
-     
-    try:
-        Course.objects.bulk_create(courses_obj_created,batch_size=100,ignore_conflicts=True)
-    except Exception as e:
-        return {}
-    
-    pairwise_query = Q()
-    for unique_subject, unique_number in unique_keys:
-        pairwise_query |= Q(subject = unique_subject,number = unique_number)
+                    course_num = int(course_number)
+                    course_obj, created = Course.objects.get_or_create(
+                        subject=course_subject,
+                        number=course_num,
+                        defaults={"title": course_title}
+                    )
+                except IntegrityError:
 
-    courses_objects = Course.objects.filter(pairwise_query)
+                    course_obj = Course.objects.get(
+                        subject=course_subject,
+                        number=course_num
+                        )
+                    created = False
 
-    for course_obj in courses_objects:
-        key = (course_obj.subject,course_obj.number)
-        unique_courses_map[key] = course_obj
+                except(ValueError,TypeError):
+                    continue
+
+                
+                unique_courses_map.append(course_obj)
 
         
     return unique_courses_map
 
-def _get_current_chunk_courses(courses,courses_objects):
-    unique_courses = []
-    if len(courses)<=0:
-        return unique_courses
 
-    for course in courses:
-        course_key = (course["subject"],course["number"])
-        if course_key in courses_objects:
-            course_object = courses_objects[course_key]
-            unique_courses.append(course_object)
+def _chunk_obj_creation(chunks_data,doc_obj):
 
-    return unique_courses
-
-
-
-def _chunk_obj_creation(chunks_data,courses_objects,doc_obj):
     textEmbeddings = TextEmbeddings()
     chunks_texts = []
+
     for chunk in chunks_data:
         chunks_texts.append(chunk["text"])
     
@@ -89,13 +75,15 @@ def _chunk_obj_creation(chunks_data,courses_objects,doc_obj):
         embeddings_result = textEmbeddings.chunk_embeddings_query(chunks_texts)
     
     logger.info(f"Embeddings result: {embeddings_result["success"]}")
+
     if not embeddings_result["success"]:
         return
     
     embeddings_data = embeddings_result["data"]
 
     for chunk in chunks_data:
-        current_courses = _get_current_chunk_courses(chunk["courses"],courses_objects)
+        current_chunk_courses = chunk["courses"]
+        current_courses = _course_obj_creation(current_chunk_courses)
         curr_chunk_index = chunk["chunk_index"]
         curr_chunk_text = chunk["text"]
         current_chunk = Chunk(
@@ -107,7 +95,6 @@ def _chunk_obj_creation(chunks_data,courses_objects,doc_obj):
 
         current_chunk.save()
         current_chunk.mentioned_courses.set(current_courses)
-        logger.info("Saved chunk in the database")
 
 
 @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=3)
@@ -118,6 +105,7 @@ def process_uploaded_document_task(self,document_id):
     try:
         # Fetch the document and update status
         doc = Document.objects.get(pk=document_id)
+        Chunk.objects.filter(document=doc).delete()
         doc.status = 'PROCESSING'
         doc.save()
 
@@ -131,15 +119,8 @@ def process_uploaded_document_task(self,document_id):
 
         # Save the results (Chunks, Courses) to PostgreSQL
         if results:
-
-            all_raw_courses = []
-            for chunk_data in results:
-                temp_courses = chunk_data["courses"]
-                all_raw_courses.extend(temp_courses)
             
-
-            courses = _course_obj_creation(all_raw_courses)
-            _chunk_obj_creation(chunks_data=results,courses_objects=courses,doc_obj=doc)
+            _chunk_obj_creation(chunks_data=results,doc_obj=doc)
         
             doc.status = 'COMPLETED'
             doc.save()
