@@ -81,8 +81,13 @@ class DocumentIngestionService:
             # Skip pages 1 and 2
             for item, _ in result.document.iterate_items():
                 if hasattr(item, "prov") and item.prov and item.prov[0].page_no > 2:
+                    
                     if hasattr(item, "export_to_markdown"):
-                        filtered_text_blocks.append(item.export_to_markdown())
+                        try:
+                            filtered_text_blocks.append(item.export_to_markdown())
+                        except TypeError:
+                            filtered_text_blocks.append(item.export_to_markdown(result.document))
+                    
                     elif hasattr(item, "text"):
                         filtered_text_blocks.append(item.text)
             
