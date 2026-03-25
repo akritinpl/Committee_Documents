@@ -7,5 +7,11 @@ export default defineConfig({
   server:{
     port:5173,
     host:true,
+    proxy: {
+      '/authentication': {
+        target: 'http://django-backend:8000',
+        changeOrigin: false,
+      }
+    }
   }
 })

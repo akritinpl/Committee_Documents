@@ -7,19 +7,46 @@ import Upload from "./pages/upload";
 import Search from "./pages/Search";
 import { useAuth } from "./context/AuthContext";
 import {ToastContainer} from "react-toastify";
+import { useEffect, useState } from "react";
 
 function App() {
   const { user } = useAuth();
+  const [onCampus, setOnCampus] = useState(null);  // null = still checking
+  
+  useEffect(() => {
+    fetch('/authentication/v1/checkip/')
+      .then(res => res.json())
+      .then(data => setOnCampus(data.on_campus))
+      .catch(() => setOnCampus(false));
+  }, []);
+
+  // still checking IP — show nothing until we know
+  if (onCampus === null) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <p>Loading...</p>
+      </div>
+    );
+  }
 
   return (
     <>
     <BrowserRouter>
       <Routes>
-        {/* Root: send logged-in users to chat, others to login */}
+
+        {/* Root redirect logic:
+            - logged in           → /chat
+            - on campus, no login → /search (can browse documents)
+            - off campus, no login → /login
+        */}
         <Route
           path="/"
           element={
-            user ? <Navigate to="/chat" replace /> : <Navigate to="/login" replace />
+            user
+              ? <Navigate to="/chat" replace />
+              : onCampus
+                ? <Navigate to="/search" replace />
+                : <Navigate to="/login" replace />
           }
         />
 
@@ -28,10 +55,12 @@ function App() {
           path="/login"
           element={user ? <Navigate to="/chat" replace /> : <Auth />}
         />
+
         <Route
           path="/signup"
           element={user ? <Navigate to="/chat" replace /> : <Signup />}
         />
+
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route
           path="/chat"
@@ -43,7 +72,7 @@ function App() {
         />
         <Route
           path="/search"
-          element={user ? <Search /> : <Navigate to="/login" />}
+          element={user || onCampus ? <Search /> : <Navigate to="/login" replace />}
         />
       </Routes>
     </BrowserRouter>
@@ -51,5 +80,5 @@ function App() {
     </>
   );
 }
-
+      
 export default App;
