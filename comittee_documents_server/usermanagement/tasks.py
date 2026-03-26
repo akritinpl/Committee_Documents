@@ -8,6 +8,7 @@ import os
 
 @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=3)
 def invoke_php_otp_service(self,user_email):
+    
     EMAIL_SERVICE_API_KEY= os.environ.get("EMAIL_SERVICE_API_KEY")
     email_response = requests.post(
         "https://cs.gettysburg.edu/~bistpr01/Email_Service/",

@@ -18,7 +18,7 @@ class DocumentIngestionService:
         # Initialize Heavy Models (happens once per worker)
         print("Initializing Docling DocumentConverter...")
         self.converter = DocumentConverter()
-        
+        self.embeddings_service = TextEmbeddings()
         self.text_splitter = RecursiveCharacterTextSplitter(
             separators=["\n\n", "\n", ".", " ", ""],
             chunk_size=2000,
@@ -109,8 +109,8 @@ class DocumentIngestionService:
             embed_res = self.embeddings_service.chunk_embeddings_query(texts)
             
             if embed_res["success"]:
-                for idx, chunk_data in enumerate(all_results):
-                    all_results[idx]["embeddings"] = chunk_data["data"][idx]
+                for idx, _ in enumerate(all_results):
+                    all_results[idx]["embedding"] = embed_res["data"][idx]
             else:
                 print("Warning: Bulk embedding generation failed.")
 
@@ -292,8 +292,9 @@ class DocumentIngestionService:
             with transaction.atomic():
                 # Cleanup existing chunks to avoid duplicates
                 Chunk.objects.filter(document=document).delete()
-
+        #[{},{}]
                 for chunk_data in results:
+                    # print(f"chund data: {chunk_data}")
                     course_objs = []
                     for course in chunk_data["courses"]:
                         if course["status"] in ["EXACT_CODE_MATCH", "FUZZY_TITLE_MATCH"]:
@@ -312,7 +313,7 @@ class DocumentIngestionService:
                         document=document,
                         chunk_index=chunk_data["chunk_index"],
                         text=chunk_data["text"],
-                        embedding=chunk_data.get("embedding")
+                        embedding=chunk_data["embedding"]
                     )
                     
                     if course_objs:
