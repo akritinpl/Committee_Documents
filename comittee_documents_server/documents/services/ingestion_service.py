@@ -110,7 +110,7 @@ class DocumentIngestionService:
             
             if embed_res["success"]:
                 for idx, chunk_data in enumerate(all_results):
-                    chunk_data["embedding"] = embed_res["data"][idx]
+                    all_results[idx]["embeddings"] = chunk_data["data"][idx]
             else:
                 print("Warning: Bulk embedding generation failed.")
 
