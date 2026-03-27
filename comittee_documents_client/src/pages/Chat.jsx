@@ -1,4 +1,5 @@
 import SidebarLayout from "../components/SidebarLayout";
+import * as cls from "../styles/classes"
 
 function Chat() {
   return (
