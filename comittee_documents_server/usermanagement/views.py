@@ -8,16 +8,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from .tasks import invoke_php_otp_service
 
 from .models import CustomUser, EmailVerification, PasswordResetToken
-
-#The length of the OTP Code
-LENGTH_OTP  = 6
-
-#Helper function to generate OTP
-def generate_otp():
-    """Generate a 6-digit OTP."""
-    return ''.join(random.choices(string.digits, k=LENGTH_OTP))
 
 def is_valid_email(email):
     email_array = email.split("@")
@@ -39,8 +32,9 @@ def request_otp(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-     #Server-side validation for email format and domain
+    #Server-side validation for email format and domain
     is_valid = is_valid_email(email)
+    
     if not is_valid:
         return Response(
             {'error': 'Invalid email format. Must be a gettysburg.edu email.'},
@@ -52,35 +46,9 @@ def request_otp(request):
             {'error': 'Email already registered'},
             status=status.HTTP_400_BAD_REQUEST
         )
-     
-    otp = generate_otp()
-    expires_at = timezone.now() + timedelta(minutes=5)
-    
 
-    verification, created = EmailVerification.objects.update_or_create(
-        email=email,
-        defaults={
-            'otp_code': otp,
-            'verified': False,
-            'attempts': 0,
-            'expires_at': expires_at,
-        }
-    )
-    
-    try:
-        email_message = EmailMessage(
-            'Email Verification OTP',
-            f'Your OTP is: {otp}. Valid for 5 minutes.',
-            'noreply@comitteedocs.com',
-            [email],
-            )
-        email_message.encoding = 'utf-8'
-        email_message.send()
-    except Exception as e:
-        return Response(
-            {'error': f'Failed to send OTP: {str(e)}'},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    #invokes background worker for sending equest through the email service 
+    invoke_php_otp_service.delay(email)
     
     return Response(
         {'message': 'OTP sent to your email', 'email': email},
