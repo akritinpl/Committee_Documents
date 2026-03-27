@@ -17,11 +17,12 @@ def invoke_php_otp_service(self,user_email):
             "Content-Type": "application/json",
         },
         json={
-            "email":user_email
+            "email":user_email,
+            "service": "otp"
         }
     )
     
-    if email_response.status_code != 200:
+    if email_response.status_code != 201:
         raise Exception
     
     email_response_data = email_response.json()
