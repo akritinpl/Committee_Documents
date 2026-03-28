@@ -3,6 +3,7 @@ import SidebarLayout from "../components/SidebarLayout";
 import { useAuth } from "../context/AuthContext";
 import api from "../api";
 import { toast } from "react-toastify";
+import * as cls from "../styles/classes"
 
 function Upload() {
   const { token } = useAuth();
