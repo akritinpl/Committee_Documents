@@ -6,10 +6,10 @@ from llama_index.core.program import LLMTextCompletionProgram
 
 # Define the structure we want the LLM to extract
 class QueryFilters(BaseModel):
-    subject: Optional[str] = Field(description="The department subject code, e.g., 'ECON', 'HIST', 'CS'. Capitalized.")
-    course_number: Optional[int] = Field(description="The 3-digit course number, e.g., 103, 105.")
-    start_year: Optional[int] = Field(description="The starting year if the user specifies a date range or 'after' a certain year (e.g., 2005).")
-    end_year: Optional[int] = Field(description="The ending year if the user specifies a date range or 'before' a certain year (e.g., 2010).")
+    subject: Optional[str] = Field(default=None, description="The department subject code, e.g., 'ECON', 'HIST', 'MATH'. Capitalized.")
+    course_number: Optional[int] = Field(default=None, description="The 3-digit course number, e.g., 103, 111.")
+    start_year: Optional[int] = Field(default=None, description="The starting year if the user specifies a date range or 'after' a certain year (e.g., 2005).")
+    end_year: Optional[int] = Field(default=None, description="The ending year if the user specifies a date range or 'before' a certain year (e.g., 2010).")
 
 class QueryParserService:
     def __init__(self):
