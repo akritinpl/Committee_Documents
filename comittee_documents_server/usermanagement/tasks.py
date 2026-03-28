@@ -64,7 +64,7 @@ class EmailService:
         current_document = Document.objects.filter(document_id=documentId).first()
         uploader_user = current_document.uploaded_by
         document_url = current_document.file_url
-
+        document_name = current_document.filename
         user_first_name = uploader_user.first_name
         user_email = uploader_user.email
 
@@ -77,7 +77,8 @@ class EmailService:
                 "email":"bistpr01@gettysburg.edu",
                 "service":"uploadsuccess",
                 "firstname":user_first_name,
-                "doc_url": document_url
+                "doc_url": document_url,
+                "doc_name": document_name
             }
             
         )

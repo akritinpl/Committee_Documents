@@ -1,5 +1,6 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from rest_framework import status
 from .services.rag_service import RAGService
 
 @api_view(['POST'])
@@ -13,7 +14,7 @@ def chat_query_view(request):
         rag = RAGService()
         result = rag.generate_answer(user_query)
         
-        return Response(result, status=200)
+        return Response(result, status=status.HTTP_200_OK)
         
     except Exception as e:
         print(f"RAG Error: {e}")

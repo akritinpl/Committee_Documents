@@ -39,10 +39,10 @@ class DocumentIngestionService:
         )
 
         # Load Datasets
-        data_dir = os.path.join(settings.BASE_DIR, 'documents', 'data')
+        self.data_dir = os.path.join(settings.BASE_DIR, 'documents', 'data')
         self.official_data = self._load_official_data(
-            os.path.join(data_dir, "gbc-class-list.csv"),
-            os.path.join(data_dir, "gbc-dept-abbrev.csv")
+            os.path.join(self.data_dir, "course_catalog.xsls"),
+            os.path.join(self.data_dir, "gbc-dept-abbrev.csv")
         )
 
     # ==========================================
@@ -167,6 +167,8 @@ class DocumentIngestionService:
             for raw_course in raw_extractions:
                 if "department" in raw_course and "number" in raw_course:
                     final_results.append(self._map_extracted_course(raw_course))
+
+            print(final_results)
             return final_results
             
         except json.JSONDecodeError:
@@ -184,34 +186,51 @@ class DocumentIngestionService:
         # Normalize Department
         dept_abbrev = self._normalize_department(raw_dept)
         target_code = f"{dept_abbrev} {raw_num}"
+        
+        course_catalog_path = self.data_dir / "course_catalog.xslx"
+
+        course_catalog_data = pd.read_excel(course_catalog_path)
+        course_filter_catalog = course_catalog_data[(course_catalog_data['Subject'] == dept_abbrev) &
+                                                    (course_catalog_data['Catalog'] == raw_num)
+                                                ]
+        
 
         # Exact Match Course Code + Title Verification
-        if target_code in self.official_data['courses_by_code']:
-            match = self.official_data['courses_by_code'][target_code]
-            official_title = match['title']
-            
-            title_is_significantly_different = False
-            if raw_title and official_title:
-                ratio = difflib.SequenceMatcher(None, raw_title.upper(), official_title.upper()).ratio()
-                if ratio < 0.4: 
-                    title_is_significantly_different = True
-                    
-            if not title_is_significantly_different:
-                return {
-                    "status": "EXACT_CODE_MATCH",
-                    "subject": match['subject'],
-                    "number": match['number'],
-                    "title": match['title']
-                }
+        if not course_filter_catalog.empty:
 
-        # Fuzzy Match Course Title
-        if raw_title:
-            title_upper = raw_title.strip().upper()
-            title_matches = difflib.get_close_matches(title_upper, self.official_data['courses_by_title'].keys(), n=1, cutoff=0.85)
-            if title_matches:
-                matched_code = self.official_data['courses_by_title'][title_matches[0]]
-                match = self.official_data['courses_by_code'][matched_code]
-                return {"status": "FUZZY_TITLE_MATCH", "subject": match['subject'], "number": match['number'], "title": match['title']}
+            matched_course = course_filter_catalog.iloc(0)
+            return {
+                "status": "Exact_CODE_MATCH",
+                "subject": matched_course["Subject"],
+                "number": matched_course["Catalog"],
+                "title": matched_course["Long Title"]
+            }
+
+        #     match = self.official_data['courses_by_code'][target_code]
+        #     official_title = match['title']
+            
+        #     title_is_significantly_different = False
+        #     if raw_title and official_title:
+        #         ratio = difflib.SequenceMatcher(None, raw_title.upper(), official_title.upper()).ratio()
+        #         if ratio < 0.4: 
+        #             title_is_significantly_different = True
+                    
+        #     if not title_is_significantly_different:
+        #         return {
+        #             "status": "EXACT_CODE_MATCH",
+        #             "subject": match['subject'],
+        #             "number": match['number'],
+        #             "title": match['title']
+        #         }
+
+        # # Fuzzy Match Course Title
+        # if raw_title:
+        #     title_upper = raw_title.strip().upper()
+        #     title_matches = difflib.get_close_matches(title_upper, self.official_data['courses_by_title'].keys(), n=1, cutoff=0.85)
+        #     if title_matches:
+        #         matched_code = self.official_data['courses_by_title'][title_matches[0]]
+        #         match = self.official_data['courses_by_code'][matched_code]
+        #         return {"status": "FUZZY_TITLE_MATCH", "subject": match['subject'], "number": match['number'], "title": match['title']}
 
         # Fallback
         return {"status": "UNMAPPED_STORED_AS_IS", "subject": dept_abbrev, "number": raw_num, "title": raw_title if raw_title else "Unknown Title"}
