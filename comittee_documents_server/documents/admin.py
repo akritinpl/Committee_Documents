@@ -22,6 +22,7 @@ class ChunkAdmin(admin.ModelAdmin):
 
 
 
+
 admin.site.register(Document)
 admin.site.register(Chunk,ChunkAdmin)
 admin.site.register(Role)
