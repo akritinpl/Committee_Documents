@@ -24,6 +24,7 @@ urlpatterns = [
     path('testapi1/', include('testapi1.urls')),
     path('authentication/v1/', include('usermanagement.urls')),
     path('upload/v1/', include('uploadmanagement.urls')),
+    path('chat/', include('chat.urls')),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

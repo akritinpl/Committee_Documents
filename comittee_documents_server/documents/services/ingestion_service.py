@@ -151,7 +151,7 @@ class DocumentIngestionService:
 
         try:
             response = self.llm_client.chat.completions.create(
-                model="arcee-ai/trinity-large-preview:free",
+                model="google/gemini-2.5-flash-lite",
                 messages=[{"role": "user", "content": prompt}],
                 extra_body={"reasoning": {"enabled": True}}
             )
