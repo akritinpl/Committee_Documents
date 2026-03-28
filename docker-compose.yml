@@ -21,16 +21,15 @@ services:
   backend:
     build:
       context: ./comittee_documents_server
+    image: doc_backend_image
     container_name: django-backend
     environment:
-      # HuggingFace and PyTorch to save models in a specific app folder
       - HF_HOME=/app/model_cache/huggingface
       - TORCH_HOME=/app/model_cache/torch
     ports:
       - "8000:8000"
     volumes:
       - ./comittee_documents_server:/app
-      # Map the model cache folder to a persistent Docker volume
       - docling_models:/app/model_cache
       - media_data:/media
     env_file:
@@ -39,10 +38,8 @@ services:
       - db
 
   celery:
-    build:
-      context: ./comittee_documents_server
+    image: doc_backend_image
     container_name: celery-worker
-    # This command starts the Celery worker instead of the Django web server
     command: celery -A config worker -l INFO
     volumes:
       - ./comittee_documents_server:/app
@@ -75,4 +72,3 @@ volumes:
   db_data:
   docling_models:
   media_data:
-  

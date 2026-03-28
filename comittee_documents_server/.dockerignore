@@ -21,3 +21,16 @@ model_cache/
 # Local PDFs
 sample_pdfs/
 historical_archives/
+
+# Database Data
+db/
+pgdata/
+postgres_data/
+
+# Media and Uploads
+media/
+uploaded_pdfs/
+
+# Any other local Model directories not named .cache
+models/
+huggingface/
