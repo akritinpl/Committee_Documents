@@ -25,6 +25,8 @@ class RAGService:
             raise Exception("Failed to generate embedding for query.")
         query_vector = embed_response["data"][0]
 
+
+
         # Start with all chunks
         qs = Chunk.objects.all().select_related('document').prefetch_related('mentioned_courses')
 

@@ -8,9 +8,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
-from .tasks import invoke_php_otp_service
+from .tasks import EmailService
 
 from .models import CustomUser, EmailVerification, PasswordResetToken
+
+LENGTH_OTP = 6
 
 def is_valid_email(email):
     email_array = email.split("@")
@@ -46,9 +48,12 @@ def request_otp(request):
             {'error': 'Email already registered'},
             status=status.HTTP_400_BAD_REQUEST
         )
+    
+    
 
     #invokes background worker for sending equest through the email service 
-    invoke_php_otp_service.delay(email)
+    EmailService.invoke_php_otp_service.delay(email)
+
     
     return Response(
         {'message': 'OTP sent to your email', 'email': email},
@@ -211,6 +216,9 @@ def login(request):
         
         if user.check_password(tempPassword):
             refresh_token = RefreshToken.for_user(user)
+            current_user_access_token = refresh_token.access_token
+            current_user_access_token['is_staff'] = user.is_staff
+            
             response = Response(
                 {
                     "message": "Login successful",
@@ -219,9 +227,8 @@ def login(request):
                     "first_name": user.first_name,
                     "last_name": user.last_name,
                     "token":{
-                        "access": str(refresh_token.access_token),
+                        "access": str(current_user_access_token),
                     },
-                    "isStaff":user.is_staff
                 },
                 status=status.HTTP_200_OK
             )
@@ -282,26 +289,13 @@ def forgot_password(request):
     # create new token, expires in 30 minutes
     token = PasswordResetToken.objects.create(
         user=user,
-        expires_at=timezone.now() + timedelta(minutes=30)
+        expires_at=timezone.now() + timedelta(minutes=32)
     )
 
     reset_link = f"http://localhost:5173/reset-password?token={token.token}"
-
-    try:
-        email_message = EmailMessage(
-            'Password Reset Request',
-            f'Click the link to reset your password: {reset_link}\n\nThis link expires in 30 minutes.\n\nIf you did not request this, ignore this email.',
-            'noreply@comitteedocs.com',
-            [email],
-        )
-        email_message.send()
-
-    except Exception as e:
-
-        return Response(
-            {'error': f'Failed to send email: {str(e)}'},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    currentUserName = user.first_name
+    EmailService.invoke_php_password_reset.delay(email,currentUserName,reset_link)
+    
 
     return Response(
         {'message': 'If that email exists, a reset link has been sent'},
@@ -401,21 +395,7 @@ def resend_otp(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # not expired: send the same OTP
-    try:
-        email_message = EmailMessage(
-            'Email Verification OTP',
-            f'Your OTP is: {verification.otp_code}. Valid for 5 minutes.',
-            'noreply@comitteedocs.com',
-            [email],
-        )
-        email_message.encoding = 'utf-8'
-        email_message.send()
-    except Exception as e:
-        return Response(
-            {'error': f'Failed to send OTP: {str(e)}'},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    EmailService.invoke_php_otp_service(email)
 
     return Response(
         {'message': 'OTP resent to your email'},

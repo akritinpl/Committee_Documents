@@ -12,6 +12,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from documents.models import Chunk, Course
 from .text_embeddings import TextEmbeddings
 from django.db import transaction, IntegrityError
+from usermanagement.tasks import EmailService
 
 class DocumentIngestionService:
     def __init__(self):
@@ -292,9 +293,9 @@ class DocumentIngestionService:
             with transaction.atomic():
                 # Cleanup existing chunks to avoid duplicates
                 Chunk.objects.filter(document=document).delete()
-        #[{},{}]
+
                 for chunk_data in results:
-                    # print(f"chund data: {chunk_data}")
+
                     course_objs = []
                     for course in chunk_data["courses"]:
                         if course["status"] in ["EXACT_CODE_MATCH", "FUZZY_TITLE_MATCH"]:
@@ -320,6 +321,7 @@ class DocumentIngestionService:
                         new_chunk.mentioned_courses.set(course_objs)
                                 
             print(f"Successfully saved {len(results)} chunks for {document.filename}")
+            EmailService.invoke_php_upload_success.delay(document.document_id)
             
         except Exception as e:
             print(f"Database persistence error for {document.filename}: {e}")
