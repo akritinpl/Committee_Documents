@@ -74,6 +74,19 @@ const api = {
       credentials: 'include'
     });
     return handleResponse(response)
+  },
+
+  sendChatQuery: async (body, token) => {
+    const response = await fetch(`http://localhost:8000/chat/query/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(body),
+      credentials: 'include'
+    });
+    return handleResponse(response);
   }
 };
 
