@@ -126,6 +126,9 @@ def openrouter_metdata_extraction(file):
             OPEN_ROUTER_URL,headers=HEADERS,json=payload
         )
 
+        if response.status_code != 200:
+            return f"API Error: {response.status_code} - {response.text}"
+
         return response.json()["choices"][0]["message"]["content"]
 
     except Exception as e:
@@ -172,18 +175,23 @@ def upload(request):
             continue
         
         document_metadata_json = openrouter_metdata_extraction(f)
-        cleaned_json_obj = document_metadata_json.replace("```json", "").replace("```", "").strip()
-        document_obj = json.loads(cleaned_json_obj)
+
+        if document_metadata_json.startswith("API Error:") or document_metadata_json.startswith("Exception:"):
+            errors.append({"name": f.name, "error": document_metadata_json})
+            continue
+
+        try:
+            cleaned_json_obj = document_metadata_json.replace("```json", "").replace("```", "").strip()
+            document_obj = json.loads(cleaned_json_obj)
+        except json.JSONDecodeError:
+            errors.append({"name": f.name, "error": f"AI returned invalid JSON: {document_metadata_json}"})
+            continue
         
         document_title = document_obj['title']
         meeting_date_str = document_obj["meeting_date"]
         members_present = document_obj['members']
         #ToDo: should we store the data in the members data into another table or in the same document table
         temp_meetting_date = datetime.strptime(meeting_date_str,"%B %d, %Y").date()
-        
-        
-
-    
 
 
         ext = os.path.splitext(f.name)[1] or ".pdf"
