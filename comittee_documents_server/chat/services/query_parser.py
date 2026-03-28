@@ -1,7 +1,7 @@
 import os
 from pydantic import BaseModel, Field
 from typing import Optional
-from llama_index.llms.openai import OpenAI
+from llama_index.llms.openai_like import OpenAILike
 from llama_index.core.program import LLMTextCompletionProgram
 
 # Define the structure we want the LLM to extract
@@ -13,25 +13,41 @@ class QueryFilters(BaseModel):
 
 class QueryParserService:
     def __init__(self):
-        self.llm = OpenAI(
-            model="arcee-ai/trinity-large-preview:free",
+        self.llm = OpenAILike(
+            model="google/gemini-2.5-flash-lite", # Avoid OpenAI models, as they filter our prompt, indicating it as spam.
             api_base="https://openrouter.ai/api/v1",
             api_key=os.environ.get("OPENROUTER_API_KEY"),
+            is_chat_model=True,
         )
 
     def extract_filters(self, user_query: str) -> QueryFilters:
         """Uses the LLM to extract structured filters from the natural language query."""
         
         prompt_template_str = """
-        You are an AI assistant helping to search a university committee's historical minutes.
-        Extract any specific course codes or date constraints from the user's query.
+        You are an AI assistant helping to search university committee minutes.
+        Your task is to extract course codes and date constraints from the User Query.
+
+        ### COURSE CODE RULES:
+        1. SUBJECT: Look for capitalized abbreviations. Known subjects include:
+           AFS, AMHI, ANTH, ARB, ARTH, ARTS, AS, AST, BIO, BMB, BUS, CHEM, CHN, CIMS, CLA, 
+           COMM, CS, CWES, DS, ECON, EDUC, ENG, ES, FREN, FYS, FYS-DS, FYS-W, GER, GRK, GS, 
+           HBRW, HIST, HS, IA, IDS, IGS, ITAL, JOUR, JPN, LAS, LAT, LAW, MATH, MEDU, MUSIC, 
+           MUS_CLAS, MUS_ENS, OC, OMS, PHIL, PHP, PHY, POL, PORT, PP, PSYCH, QR, REL, SCI, 
+           SLN, SOC, SOC SCI, SPAN, SPCH, SWAH, SWED, SYS, THA, TURK, WGS.
         
-        DATE RULES:
-        - If the user asks for a specific year (e.g., "in 2008"), set BOTH start_year and end_year to 2008.
-        - If the user asks for a range (e.g., "between 2005 and 2010"), set start_year=2005 and end_year=2010.
-        - If the user asks for events "after 2015" or "since 2015", set start_year=2015 and leave end_year null.
-        - If the user asks for events "before 2000", set end_year=2000 and leave start_year null.
+        2. COURSE NUMBER: Must be a 3-digit number (e.g., 251, 101, 440).
         
+        3. EXCLUSIONS (CRITICAL): 
+           - IGNORE administrative codes like "DOC 59" or "ACK 54". 
+           - If the number is 2-digits, it is NOT a course.
+           - IGNORE years (e.g., 2016) when looking for a course number.
+
+        ### DATE RULES:
+        - Specific year (e.g., "in 2008"): set start_year=2008 AND end_year=2008.
+        - Range (e.g., "between 2005 and 2010"): set start_year=2005, end_year=2010.
+        - "After/Since" (e.g., "after 2015"): set start_year=2015, leave end_year null.
+        - "Before" (e.g., "before 2000"): set end_year=2000, leave start_year null.
+
         User Query: "{query_str}"
         """
         

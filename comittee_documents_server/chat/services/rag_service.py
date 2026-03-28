@@ -38,10 +38,12 @@ class RAGService:
         if filters.end_year:
             qs = qs.filter(document__meeting_date__year__lte=filters.end_year)
 
+        qs = qs.distinct()
+
         # Vector Search
         results = qs.alias(
             distance=CosineDistance('embedding', query_vector)
-        ).order_by('distance')[:top_k]
+        ).filter(distance__lte=0.7).order_by('distance')[:top_k]
 
         return results
     
@@ -99,7 +101,7 @@ class RAGService:
         # Generate the Response
         try:
             response = self.llm_client.chat.completions.create(
-                model="arcee-ai/trinity-large-preview:free", 
+                model="google/gemini-2.5-flash-lite", 
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.1
             )
