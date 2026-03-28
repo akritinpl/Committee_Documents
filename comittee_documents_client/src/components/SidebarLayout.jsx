@@ -3,8 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import * as cls from "../styles/classes";
 
 function SidebarLayout({ children, title, subtitle }) {
-  const location = useLocation();
-  const { user, logout } = useAuth();
+  const { user, logout, isStaff } = useAuth();
 
   const navClass = ({ isActive }) =>
     `block px-3 py-2 rounded-lg font-heading font-bold text-base transition duration-200 ${
@@ -33,9 +32,9 @@ function SidebarLayout({ children, title, subtitle }) {
         <nav className="flex-1 px-3 py-5 space-y-1">
           <NavLink to="/chat" className={navClass}>Chat</NavLink>
           <NavLink to="/search" className={navClass}>Search</NavLink>
-          {user && JSON.parse(localStorage.getItem('user')).isStaff && (
+          {isStaff  &&
             <NavLink to="/upload" className={navClass}>Upload</NavLink>
-          )}
+          }
         </nav>
 
         {/* Logout */}

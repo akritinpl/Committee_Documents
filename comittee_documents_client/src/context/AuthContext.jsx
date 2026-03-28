@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { jwtDecode } from "jwt-decode"; 
 import api from '../api';
+
 
 const AuthContext = createContext();
 
@@ -15,6 +17,7 @@ export function AuthProvider({ children }) {
   });
 
   const [token, setToken] = useState(null);
+  const [isStaff, setIsStaff] = useState(false);
   const refreshTimeoutId = useRef(null);
 
   const clearRefreshTimer = () => {
@@ -120,8 +123,22 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!token) {
+      setIsStaff(false);
+      return;
+    }
+
+    try {
+      const decoded = jwtDecode(token);
+      setIsStaff(!!decoded.is_staff);
+    } catch {
+      setIsStaff(false);
+    }
+  }, [token]);
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout }}>
+    <AuthContext.Provider value={{ user, token, isStaff, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

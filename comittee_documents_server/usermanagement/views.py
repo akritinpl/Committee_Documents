@@ -216,6 +216,9 @@ def login(request):
         
         if user.check_password(tempPassword):
             refresh_token = RefreshToken.for_user(user)
+            current_user_access_token = refresh_token.access_token
+            current_user_access_token['is_staff'] = user.is_staff
+            
             response = Response(
                 {
                     "message": "Login successful",
@@ -224,9 +227,8 @@ def login(request):
                     "first_name": user.first_name,
                     "last_name": user.last_name,
                     "token":{
-                        "access": str(refresh_token.access_token),
+                        "access": str(current_user_access_token),
                     },
-                    "isStaff":user.is_staff
                 },
                 status=status.HTTP_200_OK
             )
