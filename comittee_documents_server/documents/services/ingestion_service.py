@@ -41,7 +41,7 @@ class DocumentIngestionService:
         # Load Datasets
         data_dir = os.path.join(settings.BASE_DIR, 'documents', 'data')
         self.official_data = self._load_official_data(
-            os.path.join(data_dir, "gbc-class-list.csv"),
+            os.path.join(data_dir, "course_catalog.xlsx"),
             os.path.join(data_dir, "gbc-dept-abbrev.csv")
         )
 
@@ -166,7 +166,8 @@ class DocumentIngestionService:
             final_results = []
             for raw_course in raw_extractions:
                 if "department" in raw_course and "number" in raw_course:
-                    final_results.append(self._map_extracted_course(raw_course))
+                    mapped_course = self._map_extracted_course(raw_course)
+                    final_results.append(mapped_course)
             return final_results
             
         except json.JSONDecodeError:
@@ -270,11 +271,11 @@ class DocumentIngestionService:
             print(f"Warning: Issue loading {dept_abbrev_csv}: {e}")
 
         try:
-            class_df = pd.read_csv(class_list_csv)
+            class_df = pd.read_excel(class_list_csv)
             for _, row in class_df.iterrows():
                 subject = str(row['Subject']).strip().upper()
                 number = str(row['Catalog']).strip()
-                title = str(row['Descr']).strip()
+                title = str(row['Long Title']).strip()
                 
                 course_code = f"{subject} {number}"
                 
