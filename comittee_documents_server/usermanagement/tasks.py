@@ -74,7 +74,7 @@ class EmailService:
             headers= EmailService.HEADERS,
 
             json={
-                "email":"bistpr01@gettysburg.edu",
+                "email":user_email,
                 "service":"uploadsuccess",
                 "firstname":user_first_name,
                 "doc_url": document_url,

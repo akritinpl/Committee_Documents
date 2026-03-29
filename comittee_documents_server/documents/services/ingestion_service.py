@@ -13,6 +13,7 @@ from documents.models import Chunk, Course
 from .text_embeddings import TextEmbeddings
 from django.db import transaction, IntegrityError
 from usermanagement.tasks import EmailService
+import numpy as np
 
 class DocumentIngestionService:
     def __init__(self):
@@ -310,12 +311,16 @@ class DocumentIngestionService:
                                 course_objs.append(obj)
                             except (ValueError, TypeError, IntegrityError):
                                 continue
-
+                    
+                    current_chunk_embeddings = chunk_data["embedding"]
+                    normalized_vector = self._normalize_embeddings(current_chunk_embeddings)
+                    current_vector_list = normalized_vector.tolist()
+                    
                     new_chunk = Chunk.objects.create(
                         document=document,
                         chunk_index=chunk_data["chunk_index"],
                         text=chunk_data["text"],
-                        embedding=chunk_data["embedding"]
+                        embedding= current_vector_list
                     )
                     
                     if course_objs:
@@ -327,3 +332,9 @@ class DocumentIngestionService:
         except Exception as e:
             print(f"Database persistence error for {document.filename}: {e}")
             raise e
+    
+    def _normalize_embeddings(self,text_embeddings):
+            norm = np.linalg.norm(text_embeddings)
+            if norm == 0:
+                return text_embeddings
+            return text_embeddings / norm

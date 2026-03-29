@@ -15,8 +15,17 @@ class TextEmbeddings:
             "Content-Type": "application/json",
         }
 
-    def text_embeddings_query(self):
-        pass
+    def text_embeddings_query(self,raw_user_query):
+        response = self.chunk_embeddings_query([raw_user_query])
+
+        if response["success"] == True:
+            embeddings_result = response["data"]
+            return embeddings_result[0]
+
+        #AI Model fail to generate the text embeddings for the provided user query
+        return []
+
+
 
     def chunk_embeddings_query(self,chunk_text_list):
         embeddings_response = requests.post(
