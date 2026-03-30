@@ -13,4 +13,5 @@ urlpatterns = [
     path('resend-otp', views.resend_otp, name='resend_otp'),
     path('api/token/refresh', refresh_view.CookieTokenRefreshView.as_view()),
     path('protected', views.protected_view, name='protected'),
+    path('checkip/', views.check_ip)
 ]

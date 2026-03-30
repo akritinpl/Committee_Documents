@@ -433,3 +433,10 @@ def is_staff(request):
             'isStaff':isStaff
         }
     )
+
+# Check IP address for redirection
+@api_view(['GET'])
+def check_ip(request):
+    ip = get_client_ip(request)
+    on_campus = check_campus_ip(ip)
+    return JsonResponse({'on_campus': on_campus, 'IP': ip})
