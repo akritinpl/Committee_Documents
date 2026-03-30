@@ -50,9 +50,8 @@ def request_otp(request):
         )
     
     
-
     #invokes background worker for sending equest through the email service 
-    EmailService.invoke_php_otp_service.delay(email)
+    EmailService.invoke_php_otp_service.apply_async(args=[email],queue='email_queue')
 
     
     return Response(
@@ -294,7 +293,7 @@ def forgot_password(request):
 
     reset_link = f"http://localhost:5173/reset-password?token={token.token}"
     currentUserName = user.first_name
-    EmailService.invoke_php_password_reset.delay(email,currentUserName,reset_link)
+    EmailService.invoke_php_password_reset.apply_async(args=[email,currentUserName,reset_link],queue='email_queue')
     
 
     return Response(
@@ -402,34 +401,3 @@ def resend_otp(request):
         status=status.HTTP_200_OK
     )
 
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated]) 
-def protected_view(request):
-    return Response(
-        {'message': 'This is a protected view. You are authenticated.'},
-        status=status.HTTP_200_OK
-    )
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def is_staff(request):
-    current_user_email = request.data.get('email')
-    user = CustomUser.objects.filter(email = current_user_email).first()
-
-    if not user:
-        return Response(
-            {
-                "error":"Unauthorized Access"
-            },
-            status= status.HTTP_401_UNAUTHORIZED
-        )
-    
-    isStaff = user.is_staff
-
-    return Response(
-        {
-            'isStaff':isStaff
-        }
-    )

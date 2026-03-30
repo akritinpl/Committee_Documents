@@ -12,5 +12,4 @@ urlpatterns = [
     path('validate-reset-token', views.validate_reset_token, name='validate_reset_token'),
     path('resend-otp', views.resend_otp, name='resend_otp'),
     path('api/token/refresh', refresh_view.CookieTokenRefreshView.as_view()),
-    path('protected', views.protected_view, name='protected'),
 ]
