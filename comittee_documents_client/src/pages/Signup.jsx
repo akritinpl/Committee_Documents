@@ -15,8 +15,6 @@ const otpStyles = `
   .otp-input.filled { border-color: #043371; background: #fff; }
 `;
 
-const inputClass = "w-full px-4 py-2.5 rounded-lg border border-silver bg-alabaster text-sm text-black placeholder-silver outline-none focus:border-G_orange focus:ring-2 focus:ring-G_orange/10 focus:bg-white transition";
-const labelClass = "text-xs font-semibold text-navy uppercase tracking-widest font-heading";
 
 function Signup() {
   // step: request-otp | verify-otp | details
@@ -219,13 +217,13 @@ function Signup() {
 
               <form onSubmit={handleRequestOtp} className="flex flex-col gap-5">
                 <div className="flex flex-col gap-1.5">
-                  <label className={labelClass}>Gettysburg Email</label>
+                  <label className={cls.labelClass}>Gettysburg Email</label>
                   <input
                     type="email"
                     value={signupEmail}
                     onChange={e => setSignupEmail(e.target.value)}
                     placeholder="you@gettysburg.edu"
-                    className={inputClass}
+                    className={cls.inputClass}
                   />
                 </div>
                 <button type="submit" disabled={loading} className={cls.btnPrimary}>
@@ -274,7 +272,7 @@ function Signup() {
                 <button
                   type="submit"
                   disabled={otp.join('').length < 6 || loading}
-                  className="btn-primary"
+                  className={`${cls.btnPrimary} !w-auto px-10 mx-auto block`}
                 >
                   {loading ? 'Verifying...' : 'Verify →'}
                 </button>
@@ -310,26 +308,26 @@ function Signup() {
                 {/* First / Last name */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <label className={labelClass}>First Name</label>
+                    <label className={cls.labelClass}>First Name</label>
                     <input
                       type="text"
                       value={details.firstName}
                       onChange={e => setDetails({ ...details, firstName: e.target.value })}
                       placeholder="Jane"
-                      className={inputClass}
+                      className={cls.inputClass}
                     />
                     {detailErrors.firstName && (
                       <span className="text-red text-xs">{detailErrors.firstName}</span>
                     )}
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className={labelClass}>Last Name</label>
+                    <label className={cls.labelClass}>Last Name</label>
                     <input
                       type="text"
                       value={details.lastName}
                       onChange={e => setDetails({ ...details, lastName: e.target.value })}
                       placeholder="Doe"
-                      className={inputClass}
+                      className={cls.inputClass}
                     />
                     {detailErrors.lastName && (
                       <span className="text-red text-xs">{detailErrors.lastName}</span>
@@ -339,13 +337,13 @@ function Signup() {
 
                 {/* Password */}
                 <div className="flex flex-col gap-1.5">
-                  <label className={labelClass}>Password</label>
+                  <label className={cls.labelClass}>Password</label>
                   <input
                     type="password"
                     value={details.password}
                     onChange={e => setDetails({ ...details, password: e.target.value })}
                     placeholder="Create a password"
-                    className={inputClass}
+                    className={cls.inputClass}
                   />
                   {details.password && (
                     <>
@@ -388,20 +386,20 @@ function Signup() {
 
                 {/* Confirm password */}
                 <div className="flex flex-col gap-1.5">
-                  <label className={labelClass}>Confirm Password</label>
+                  <label className={cls.labelClass}>Confirm Password</label>
                   <input
                     type="password"
                     value={details.confirmPassword}
                     onChange={e => setDetails({ ...details, confirmPassword: e.target.value })}
                     placeholder="Re-enter your password"
-                    className={inputClass}
+                    className={cls.inputClass}
                   />
                   {detailErrors.confirmPassword && (
                     <span className="text-red text-xs">{detailErrors.confirmPassword}</span>
                   )}
                 </div>
 
-                <button type="submit" disabled={loading} className="btn-primary">
+                <button type="submit" disabled={loading} className={cls.btnPrimary}>
                   {loading ? 'Creating account...' : 'Create Account →'}
                 </button>
 

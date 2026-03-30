@@ -3,12 +3,14 @@ import string
 from datetime import timedelta
 from django.utils import timezone
 from django.core.mail import EmailMessage
+from django.http import JsonResponse
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from .tasks import EmailService
+from .utils.ipcheck import get_client_ip, check_campus_ip
 
 from .models import CustomUser, EmailVerification, PasswordResetToken
 
