@@ -107,15 +107,6 @@ DATABASES = {
     }
 }
 
-# Email Configuration
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
-EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@comitteedocs.com")
-
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
 
@@ -172,6 +163,19 @@ CELERY_RESULT_BACKEND = 'redis://redis:6379/0'
 CELERY_ACCEPT_CONTENT = ['application/json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
+
+CELERY_WORKER_MAX_TASKS_PER_CHILD = 10  
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1 
+CELERY_TASK_ACKS_LATE = True
+
+CELERY_TASK_ROUTES = {
+    'documents.tasks.process_uploaded_document_task': {'queue': 'pdf_queue'},
+    
+    'usermanagement.tasks.EmailService.invoke_php_otp_service': {'queue': 'email_queue'},
+    'usermanagement.tasks.EmailService.invoke_php_upload_success': {'queue': 'email_queue'},
+    'usermanagement.tasks.EmailService.invoke_php_upload_failure': {'queue': 'email_queue'},
+    'usermanagement.tasks.EmailService.invoke_php_password_reset': {'queue': 'email_queue'},
+}
 
 
 SIMPLE_JWT ={

@@ -327,7 +327,7 @@ class DocumentIngestionService:
                         new_chunk.mentioned_courses.set(course_objs)
                                 
             print(f"Successfully saved {len(results)} chunks for {document.filename}")
-            EmailService.invoke_php_upload_success.delay(document.document_id)
+            EmailService.invoke_php_upload_success.apply_async(args=[str(document.document_id)],queue='email_queue')
             
         except Exception as e:
             print(f"Database persistence error for {document.filename}: {e}")

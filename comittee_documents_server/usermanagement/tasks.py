@@ -7,6 +7,7 @@ from documents.models import Document
 from .models import CustomUser
 import os
 import logging
+from uuid import UUID
 
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,6 @@ class EmailService:
     @classmethod
     @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=3)
     def invoke_php_otp_service(self,user_email):
-
         email_response = requests.post(
             EmailService.EMAIL_SERVICE_URL,
             headers=EmailService.HEADERS,
@@ -60,8 +60,8 @@ class EmailService:
     @classmethod
     @shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=3)
     def invoke_php_upload_success(self, documentId):
-
-        current_document = Document.objects.filter(document_id=documentId).first()
+        current_document_uuid = UUID(documentId)
+        current_document = Document.objects.filter(document_id=current_document_uuid).first()
         uploader_user = current_document.uploaded_by
         document_url = current_document.file_url
         document_name = current_document.filename
@@ -112,7 +112,7 @@ class EmailService:
             headers= EmailService.HEADERS,
 
             json={
-                "email":"bistpr01@gettysburg.edu",
+                "email":user_email,
                 "service":"uploadsuccess",
                 "firstname":user_first_name,
                 "doc_url": document_url
