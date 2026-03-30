@@ -37,10 +37,10 @@ services:
     depends_on:
       - db
 
-  celery:
+  celery-pdf:
     image: doc_backend_image
-    container_name: celery-worker
-    command: celery -A config worker -l INFO
+    container_name: celery-pdf-worker
+    command: celery -A config worker -l INFO -Q pdf_queue --concurrency=1
     volumes:
       - ./comittee_documents_server:/app
       - docling_models:/app/model_cache
@@ -53,6 +53,18 @@ services:
     depends_on:
       - db
       - redis
+  
+  celery-email:
+    image: doc_backend_image
+    container_name: celery-email-worker
+    command: celery -A config worker -l INFO -Q email_queue --concurrency=5
+    volumes:
+      - ./comittee_documents_server:/app
+    env_file:
+      - ./comittee_documents_server/.env
+    depends_on:
+    - redis
+
 
   frontend:
     build:
