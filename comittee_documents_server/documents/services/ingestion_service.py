@@ -13,6 +13,7 @@ from documents.models import Chunk, Course
 from .text_embeddings import TextEmbeddings
 from django.db import transaction, IntegrityError
 from usermanagement.tasks import EmailService
+import numpy as np
 
 class DocumentIngestionService:
     def __init__(self):
@@ -41,7 +42,7 @@ class DocumentIngestionService:
         # Load Datasets
         data_dir = os.path.join(settings.BASE_DIR, 'documents', 'data')
         self.official_data = self._load_official_data(
-            os.path.join(data_dir, "gbc-class-list.csv"),
+            os.path.join(data_dir, "course_catalog.xlsx"),
             os.path.join(data_dir, "gbc-dept-abbrev.csv")
         )
 
@@ -166,7 +167,8 @@ class DocumentIngestionService:
             final_results = []
             for raw_course in raw_extractions:
                 if "department" in raw_course and "number" in raw_course:
-                    final_results.append(self._map_extracted_course(raw_course))
+                    mapped_course = self._map_extracted_course(raw_course)
+                    final_results.append(mapped_course)
             return final_results
             
         except json.JSONDecodeError:
@@ -270,11 +272,11 @@ class DocumentIngestionService:
             print(f"Warning: Issue loading {dept_abbrev_csv}: {e}")
 
         try:
-            class_df = pd.read_csv(class_list_csv)
+            class_df = pd.read_excel(class_list_csv)
             for _, row in class_df.iterrows():
                 subject = str(row['Subject']).strip().upper()
                 number = str(row['Catalog']).strip()
-                title = str(row['Descr']).strip()
+                title = str(row['Long Title']).strip()
                 
                 course_code = f"{subject} {number}"
                 
@@ -309,12 +311,16 @@ class DocumentIngestionService:
                                 course_objs.append(obj)
                             except (ValueError, TypeError, IntegrityError):
                                 continue
-
+                    
+                    current_chunk_embeddings = chunk_data["embedding"]
+                    normalized_vector = self._normalize_embeddings(current_chunk_embeddings)
+                    current_vector_list = normalized_vector.tolist()
+                    
                     new_chunk = Chunk.objects.create(
                         document=document,
                         chunk_index=chunk_data["chunk_index"],
                         text=chunk_data["text"],
-                        embedding=chunk_data["embedding"]
+                        embedding= current_vector_list
                     )
                     
                     if course_objs:
@@ -326,3 +332,9 @@ class DocumentIngestionService:
         except Exception as e:
             print(f"Database persistence error for {document.filename}: {e}")
             raise e
+    
+    def _normalize_embeddings(self,text_embeddings):
+            norm = np.linalg.norm(text_embeddings)
+            if norm == 0:
+                return text_embeddings
+            return text_embeddings / norm

@@ -1,4 +1,5 @@
 import os
+import numpy as np
 from openai import OpenAI
 from documents.models import Chunk
 from pgvector.django import CosineDistance
@@ -19,12 +20,13 @@ class RAGService:
         filters = self.query_parser.extract_filters(user_query)
         print(f"\n[DEBUG] Extracted Filters: Subject={filters.subject}, Number={filters.course_number}, StartYear={filters.start_year}, EndYear={filters.end_year}")
 
-        # Embed Query
-        embed_response = self.embedding_service.chunk_embeddings_query([user_query])
-        if not embed_response["success"]:
+        query_vector = self.embedding_service.text_embeddings_query(user_query)
+        if len(query_vector) == 0:
             raise Exception("Failed to generate embedding for query.")
-        query_vector = embed_response["data"][0]
 
+        normalized_query_vector = self._normalize_embeddings(query_vector)
+
+        normalized_query_vector_list = normalized_query_vector.tolist()
 
 
         # Start with all chunks
@@ -44,7 +46,7 @@ class RAGService:
 
         # Vector Search
         results = qs.alias(
-            distance=CosineDistance('embedding', query_vector)
+            distance=CosineDistance('embedding', normalized_query_vector_list)
         ).filter(distance__lte=0.7).order_by('distance')[:top_k]
 
         return results
@@ -91,7 +93,7 @@ class RAGService:
         Answer the user's question using ONLY the provided context. 
         
         CRITICAL INSTRUCTION: When you state a fact from the context, you MUST cite the source using its bracketed number, like this: [1] or [2]. 
-        Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents."
+        Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents. Also, include in which document the question answer was present"
 
         Context:
         {context_block}
@@ -115,3 +117,10 @@ class RAGService:
             }
         except Exception as e:
             raise Exception(f"LLM Generation failed: {e}")
+    
+
+    def _normalize_embeddings(self,text_embeddings):
+        norm = np.linalg.norm(text_embeddings)
+        if norm == 0:
+            return text_embeddings
+        return text_embeddings / norm
