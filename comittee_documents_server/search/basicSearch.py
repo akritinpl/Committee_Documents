@@ -20,13 +20,13 @@ def search_documents(
         qs = qs.filter(
             Q(chunks__text__search=SearchQuery(query, search_type="websearch")) |
             Q(present_members__icontains=query) |
-            Q(filename__icontains=query)
+            Q(filename__icontains=query) |
+            Q(chunks__text__icontains=query) 
         )
 
     # Filters
     if subject:
-        qs.filter(Q(chunks__courses__subject__iexact=subject))
-        #qs = qs.filter(Q(chunks__mentioned_courses__subject__iexact=subject))
+        qs = qs.filter(chunks__mentioned_courses__subject__iexact=subject)
 
     if course_number:
         qs = qs.filter(Q(chunks__mentioned_courses__number=course_number) |

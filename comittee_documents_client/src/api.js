@@ -76,6 +76,15 @@ const api = {
     return handleResponse(response)
   },
 
+  searchDocs: async (params) => {
+    const SEARCH_URL = 'http://localhost:8000/search/v1';
+    const response = await fetch(`${SEARCH_URL}/search?${params}`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+
   sendChatQuery: async (body, token) => {
     const response = await fetch(`http://localhost:8000/chat/query/`, {
       method: 'POST',
