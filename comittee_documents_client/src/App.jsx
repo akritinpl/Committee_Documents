@@ -8,15 +8,15 @@ import Search from "./pages/Search";
 import { useAuth } from "./context/AuthContext";
 import {ToastContainer} from "react-toastify";
 import { useEffect, useState } from "react";
+import api from './api';
 
 function App() {
   const { user } = useAuth();
   const [onCampus, setOnCampus] = useState(null);  // null = still checking
-  
+
   useEffect(() => {
-    fetch('/authentication/v1/checkip/')
-      .then(res => res.json())
-      .then(data => setOnCampus(data.on_campus))
+    api.checkOnCampus()
+      .then(status => setOnCampus(status))
       .catch(() => setOnCampus(false));
   }, []);
 

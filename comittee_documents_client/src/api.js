@@ -96,7 +96,15 @@ const api = {
       credentials: 'include'
     });
     return handleResponse(response);
+  },
+
+  checkOnCampus: async() => {
+    const res = await fetch('/authentication/v1/checkip/');
+    if (!res.ok) throw new Error('Request failed');
+    const data = await res.json();
+    return data.on_campus;
   }
+
 };
 
 export default api;

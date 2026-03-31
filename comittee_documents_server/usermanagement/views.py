@@ -55,8 +55,6 @@ def request_otp(request):
 
     #invokes background worker for sending equest through the email service 
     EmailService.invoke_php_otp_service.apply_async(args=[email],queue='email_queue')
-    EmailService.invoke_php_otp_service.apply_async(args=[email],queue='email_queue')
-
     
     return Response(
         {'message': 'OTP sent to your email', 'email': email},
@@ -298,8 +296,6 @@ def forgot_password(request):
     reset_link = f"http://localhost:5173/reset-password?token={token.token}"
     currentUserName = user.first_name
     EmailService.invoke_php_password_reset.apply_async(args=[email,currentUserName,reset_link],queue='email_queue')
-    EmailService.invoke_php_password_reset.apply_async(args=[email,currentUserName,reset_link],queue='email_queue')
-    
 
     return Response(
         {'message': 'If that email exists, a reset link has been sent'},
@@ -406,41 +402,10 @@ def resend_otp(request):
         status=status.HTTP_200_OK
     )
 
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated]) 
-def protected_view(request):
-    return Response(
-        {'message': 'This is a protected view. You are authenticated.'},
-        status=status.HTTP_200_OK
-    )
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def is_staff(request):
-    current_user_email = request.data.get('email')
-    user = CustomUser.objects.filter(email = current_user_email).first()
-
-    if not user:
-        return Response(
-            {
-                "error":"Unauthorized Access"
-            },
-            status= status.HTTP_401_UNAUTHORIZED
-        )
-    
-    isStaff = user.is_staff
-
-    return Response(
-        {
-            'isStaff':isStaff
-        }
-    )
-
 # Check IP address for redirection
 @api_view(['GET'])
 def check_ip(request):
     ip = get_client_ip(request)
     on_campus = check_campus_ip(ip)
     return JsonResponse({'on_campus': on_campus, 'IP': ip})
+

@@ -21,7 +21,7 @@ def check_campus_ip(ip):
             user_ip in ipaddress.ip_network(r, strict=False)
             for r in GETTYSBURG_IP_RANGES
         )
-    except ValueError:
+    except (ValueError, TypeError):
         return False
 
 
