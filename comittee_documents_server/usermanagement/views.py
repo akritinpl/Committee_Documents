@@ -401,3 +401,41 @@ def resend_otp(request):
         status=status.HTTP_200_OK
     )
 
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated]) 
+def protected_view(request):
+    return Response(
+        {'message': 'This is a protected view. You are authenticated.'},
+        status=status.HTTP_200_OK
+    )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def is_staff(request):
+    current_user_email = request.data.get('email')
+    user = CustomUser.objects.filter(email = current_user_email).first()
+
+    if not user:
+        return Response(
+            {
+                "error":"Unauthorized Access"
+            },
+            status= status.HTTP_401_UNAUTHORIZED
+        )
+    
+    isStaff = user.is_staff
+
+    return Response(
+        {
+            'isStaff':isStaff
+        }
+    )
+
+# Check IP address for redirection
+@api_view(['GET'])
+def check_ip(request):
+    ip = get_client_ip(request)
+    on_campus = check_campus_ip(ip)
+    return JsonResponse({'on_campus': on_campus, 'IP': ip})
