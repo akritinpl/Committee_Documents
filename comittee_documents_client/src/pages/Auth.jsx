@@ -187,7 +187,7 @@ function Auth() {
                 <span className="text-navy font-medium">{forgotEmail}</span>{" "}
                 is registered, you'll receive a reset link shortly. It expires in 30 minutes.
               </p>
-              <button onClick={() => goTo('login')} className="btn-primary mt-2">
+              <button onClick={() => goTo('login')} className={cls.btnPrimary}>
                 Back to Login
               </button>
             </div>

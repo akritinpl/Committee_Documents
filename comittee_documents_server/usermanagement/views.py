@@ -3,12 +3,14 @@ import string
 from datetime import timedelta
 from django.utils import timezone
 from django.core.mail import EmailMessage
+from django.http import JsonResponse
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from .tasks import EmailService
+from .utils.ipcheck import get_client_ip, check_campus_ip
 
 from .models import CustomUser, EmailVerification, PasswordResetToken
 
@@ -50,9 +52,9 @@ def request_otp(request):
         )
     
     
+
     #invokes background worker for sending equest through the email service 
     EmailService.invoke_php_otp_service.apply_async(args=[email],queue='email_queue')
-
     
     return Response(
         {'message': 'OTP sent to your email', 'email': email},
@@ -294,7 +296,6 @@ def forgot_password(request):
     reset_link = f"http://localhost:5173/reset-password?token={token.token}"
     currentUserName = user.first_name
     EmailService.invoke_php_password_reset.apply_async(args=[email,currentUserName,reset_link],queue='email_queue')
-    
 
     return Response(
         {'message': 'If that email exists, a reset link has been sent'},
@@ -400,4 +401,11 @@ def resend_otp(request):
         {'message': 'OTP resent to your email'},
         status=status.HTTP_200_OK
     )
+
+# Check IP address for redirection
+@api_view(['GET'])
+def check_ip(request):
+    ip = get_client_ip(request)
+    on_campus = check_campus_ip(ip)
+    return JsonResponse({'on_campus': on_campus, 'IP': ip})
 

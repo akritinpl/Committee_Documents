@@ -76,6 +76,15 @@ const api = {
     return handleResponse(response)
   },
 
+  searchDocs: async (params) => {
+    const SEARCH_URL = 'http://localhost:8000/search/v1';
+    const response = await fetch(`${SEARCH_URL}/search?${params}`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    return handleResponse(response);
+  },
+
   sendChatQuery: async (body, token) => {
     const response = await fetch(`http://localhost:8000/chat/query/`, {
       method: 'POST',
@@ -87,7 +96,15 @@ const api = {
       credentials: 'include'
     });
     return handleResponse(response);
+  },
+
+  checkOnCampus: async() => {
+    const res = await fetch('/authentication/v1/checkip/');
+    if (!res.ok) throw new Error('Request failed');
+    const data = await res.json();
+    return data.on_campus;
   }
+
 };
 
 export default api;

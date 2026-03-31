@@ -58,6 +58,8 @@ INSTALLED_APPS = [
     "usermanagement",
     "documents",
     "uploadmanagement",
+    "search",
+    "chat",
 ]
 
 MIDDLEWARE = [
