@@ -55,6 +55,7 @@ def request_otp(request):
 
     #invokes background worker for sending equest through the email service 
     EmailService.invoke_php_otp_service.apply_async(args=[email],queue='email_queue')
+    EmailService.invoke_php_otp_service.apply_async(args=[email],queue='email_queue')
 
     
     return Response(
@@ -296,6 +297,7 @@ def forgot_password(request):
 
     reset_link = f"http://localhost:5173/reset-password?token={token.token}"
     currentUserName = user.first_name
+    EmailService.invoke_php_password_reset.apply_async(args=[email,currentUserName,reset_link],queue='email_queue')
     EmailService.invoke_php_password_reset.apply_async(args=[email,currentUserName,reset_link],queue='email_queue')
     
 
