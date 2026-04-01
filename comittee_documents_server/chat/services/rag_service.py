@@ -5,6 +5,7 @@ from documents.models import Chunk
 from pgvector.django import CosineDistance
 from documents.services.text_embeddings import TextEmbeddings
 from .query_parser import QueryParserService
+from django.db.models import Q
 
 class RAGService:
     def __init__(self):
@@ -34,9 +35,16 @@ class RAGService:
 
         # Apply Database Filters
         if filters.subject:
-            qs = qs.filter(mentioned_courses__subject=filters.subject)
-        if filters.course_number:
-            qs = qs.filter(mentioned_courses__number=filters.course_number)
+            if filters.course_number:
+                qs = qs.filter(
+                    mentioned_courses__subject=filters.subject, 
+                    mentioned_courses__number=filters.course_number
+                )
+            else:
+                qs = qs.filter(
+                    Q(mentioned_courses__subject=filters.subject) | 
+                    Q(mentioned_subjects__contains=[filters.subject])
+                )
         if filters.start_year:
             qs = qs.filter(document__meeting_date__year__gte=filters.start_year)
         if filters.end_year:
