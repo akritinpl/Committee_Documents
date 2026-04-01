@@ -58,5 +58,12 @@ class Chunk(models.Model):
     embedding = VectorField(dimensions=4096, null=True, blank=True) 
     mentioned_courses = models.ManyToManyField(Course, related_name="mentioned_in_chunks", blank=True)
 
+    mentioned_subjects = ArrayField(
+        models.CharField(max_length=20), 
+        blank=True, 
+        default=list,
+        help_text="List of general subject abbreviations (e.g., ['MATH', 'CS']) discussed in this chunk."
+    )
+
     def __str__(self):
         return f"Chunk {self.chunk_id} from {self.document.filename}"
