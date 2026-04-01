@@ -9,6 +9,7 @@ from openai import OpenAI
 from django.conf import settings
 from docling.document_converter import DocumentConverter
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from documents.services.fuzzy_matcher import match_subject
 from documents.models import Chunk, Course
 from .text_embeddings import TextEmbeddings
 from django.db import transaction, IntegrityError
@@ -95,13 +96,14 @@ class DocumentIngestionService:
                 if not chunk_text.strip():
                     continue
                 
-                identified_courses = self._extract_and_match_courses(chunk_text)
+                extracted_data = self._extract_and_match_courses(chunk_text)
                 
                 all_results.append({
                     "file_name": file_name,
                     "chunk_index": i + 1,
                     "text": chunk_text,
-                    "courses": identified_courses,
+                    "courses": extracted_data.get("courses", []),
+                    "general_subjects": extracted_data.get("general_subjects", []),
                     "embedding": None
                 })
 
@@ -124,9 +126,10 @@ class DocumentIngestionService:
             return []
 
         prompt = f"""
-        You are an expert academic data extraction system. Identify all college courses mentioned in the text.
-        
-        RULES:
+        You are an expert academic data extractor analyzing university committee minutes.
+        Your task is to extract all mentions of specific academic courses AND general academic subjects from the following text chunk.
+
+        RULES FOR COURSES:
         1. Valid Course Format: A course MUST consist of a department abbreviation/name and a strictly 3-digit integer between 100 and 999. 
         2. Exclusions: IGNORE administrative codes, dates, or document references (e.g., "DOC 59", "ACK 54", "SPRING 2016" are NOT courses because they refer to documents/acknowledgements and use 2-digit numbers).
         3. Capitalization & Punctuation: Always capitalize the department and remove periods (e.g., "Econ." -> "ECON"). If a course is written without a space (e.g., "CLA235"), separate it into department "CLA" and number "235".
@@ -134,18 +137,31 @@ class DocumentIngestionService:
         5. Cross-Listed Courses: If departments are separated by a slash (e.g., "BIO/ES 316" or "BIO/ES316"), extract BOTH departments with the number (generate one object for BIO 316 and another object for ES 316).
         6. Course Titles: Grab the course title ONLY if it explicitly appears next to the course in the text (e.g., for "PSYCH 400 Topic- Identity, Immigration", the title is "Identity, Immigration"). If no title is present, use null.
         7. Output format: Output ONLY a valid JSON array of objects. Do not include markdown formatting (no ```json) or any extra text.
+        8. Only extract courses that are explicitly mentioned in the text. Do not infer or hallucinate courses based on context.
+
+        RULES FOR GENERAL SUBJECTS (MAJORS, MINORS, DEPARTMENTS):
+        1. Identify ANY mention of academic departments, majors, minors, programs, or fields of study.
+        2. Extract the CORE subject name only. 
+           - If the text says "The Biology Department", extract "Biology".
+           - If the text says "Cinema & Media Studies major", extract "Cinema & Media Studies".
+           - If the text says "WGS minor requirements", extract "WGS".
+           - If the text says "adding a Data Science track", extract "Data Science".
+        3. STRIP OUT words like "Department", "Major", "Minor", "Program", or "Track" from your extracted string.
+        4. If no general academic subjects are discussed, return an empty array [].
         
         JSON FORMAT EXPECTED:
-        [
-        {{"department": "ECON", "number": "103", "title": null}},
-        {{"department": "ECON", "number": "104", "title": null}},
-        {{"department": "CLA", "number": "235", "title": null}},
-        {{"department": "CLA", "number": "335", "title": null}},
-        {{"department": "BIO", "number": "316", "title": null}},
-        {{"department": "ES", "number": "316", "title": null}}
-        ]
+        {{
+            "courses": [
+                {{
+                    "department": "MATH",  // The department abbreviation or name (MUST use key 'department')
+                    "number": "111",       // The 3-digit string (MUST use key 'number')
+                    "title": "Calculus I", // The course title if mentioned, otherwise null
+                }}
+            ],
+            "general_subjects": ["string"] // List of core subject names (e.g., ["Biology", "History"])
+        }}
         
-        If no courses are mentioned, output EXACTLY an empty array: []
+        If no courses OR general subjects are mentioned, output EXACTLY an empty array: []
         
         Text to analyze:
         "{text_chunk}"
@@ -163,19 +179,28 @@ class DocumentIngestionService:
             output = re.sub(r"\s*```$", "", output)
             
             raw_extractions = json.loads(output)
-            
-            final_results = []
-            for raw_course in raw_extractions:
+
+            if isinstance(raw_extractions, list) and len(raw_extractions) == 0:
+                return {"courses": [], "general_subjects": []}
+
+            final_courses = []
+            for raw_course in raw_extractions.get("courses", []):
                 if "department" in raw_course and "number" in raw_course:
                     mapped_course = self._map_extracted_course(raw_course)
-                    final_results.append(mapped_course)
-            return final_results
+                    final_courses.append(mapped_course)
+                    
+            general_subjects = raw_extractions.get("general_subjects", [])
+
+            return {
+                "courses": final_courses,
+                "general_subjects": general_subjects
+            }
             
         except json.JSONDecodeError:
-            return []
+            return {"courses": [], "general_subjects": []}
         except Exception as e:
             print(f"API Error: {e}")
-            return []
+            return {"courses": [], "general_subjects": []}
 
     def _map_extracted_course(self, extracted: dict) -> dict:
         """Cascading Fuzzy Match logic from your notebook."""
@@ -311,6 +336,13 @@ class DocumentIngestionService:
                                 course_objs.append(obj)
                             except (ValueError, TypeError, IntegrityError):
                                 continue
+
+                    raw_subjects = chunk_data.get("general_subjects", [])
+                    matched_subjects = []
+                    for sub in raw_subjects:
+                        mapped = match_subject(sub)
+                        if mapped and mapped not in matched_subjects:
+                            matched_subjects.append(mapped)
                     
                     current_chunk_embeddings = chunk_data["embedding"]
                     normalized_vector = self._normalize_embeddings(current_chunk_embeddings)
@@ -320,7 +352,8 @@ class DocumentIngestionService:
                         document=document,
                         chunk_index=chunk_data["chunk_index"],
                         text=chunk_data["text"],
-                        embedding= current_vector_list
+                        embedding= current_vector_list,
+                        mentioned_subjects=matched_subjects
                     )
                     
                     if course_objs:
