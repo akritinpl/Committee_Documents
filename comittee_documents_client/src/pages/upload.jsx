@@ -38,10 +38,7 @@ function Upload() {
     const pdfs = Array.from(newFiles).filter(
       (f) => f.type === "application/pdf"
     );
-    setFiles((prev) => [
-      ...prev,
-      ...pdfs.map((file) => ({ id: `${file.name}-${Date.now()}-${Math.random()}`, file })),
-    ]);
+    setFiles(pdfs.map((file) => ({ id: `${file.name}-${Date.now()}-${Math.random()}`, file })));
   };
 
   const removeFile = (id) => {
@@ -146,7 +143,6 @@ function Upload() {
                 ref={inputRef}
                 type="file"
                 accept="application/pdf,.pdf"
-                multiple
                 onChange={handleFileInputChange}
                 className="hidden"
               />
