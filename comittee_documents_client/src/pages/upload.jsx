@@ -14,6 +14,7 @@ function Upload() {
   const [recentUploads, setRecentUploads] = useState([])
   const inputRef = useRef(null);
   const [deletingDocId, setDeletingDocId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -37,10 +38,7 @@ function Upload() {
     const pdfs = Array.from(newFiles).filter(
       (f) => f.type === "application/pdf"
     );
-    setFiles((prev) => [
-      ...prev,
-      ...pdfs.map((file) => ({ id: `${file.name}-${Date.now()}-${Math.random()}`, file })),
-    ]);
+    setFiles(pdfs.map((file) => ({ id: `${file.name}-${Date.now()}-${Math.random()}`, file })));
   };
 
   const removeFile = (id) => {
@@ -145,7 +143,6 @@ function Upload() {
                 ref={inputRef}
                 type="file"
                 accept="application/pdf,.pdf"
-                multiple
                 onChange={handleFileInputChange}
                 className="hidden"
               />
@@ -232,7 +229,7 @@ function Upload() {
                   </span>
                 </div>
                 <button
-                  onClick={() => handleDelete(document.document_id)}
+                  onClick={() => setConfirmDeleteId(document.document_id)}
                   disabled={deletingDocId === document.document_id}
                   className="px-3 py-1 text-xs font-semibold text-orange-500 border border-red-200 rounded-md hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -244,6 +241,30 @@ function Upload() {
           {/*  */}
         </div>
       </div>
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-sm mx-6">
+            <h3 className="text-base font-bold text-center text-navy mb-2">Are you sure you want to delete?</h3>
+            <p className="text-grey text-sm mt-4 mb-2">
+              This will permanently remove the document. This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="px-4 py-2 text-eta font-semibold text-grey border border-silver rounded-lg hover:bg-alabaster transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { handleDelete(confirmDeleteId); setConfirmDeleteId(null); }}
+                className="px-4 py-2 text-eta font-semibold text-white bg-G_red rounded-lg hover:brightness-90 transition"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </SidebarLayout>
   );
 }
