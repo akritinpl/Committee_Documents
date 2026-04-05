@@ -1,9 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
-import SidebarLayout from "../components/SidebarLayout";
+import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import api from "../api"; // Uses your teammate's API wrapper
+import { useAuth } from "../context/AuthContext";
 
 export default function Chat() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -53,15 +56,29 @@ export default function Chat() {
     }
   };
 
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-3xl py-10">
+        <div className="rounded-3xl border border-silver bg-white p-10 text-center shadow-sm">
+          <h1 className="text-2xl font-heading font-bold text-navy mb-3">Chat</h1>
+          <p className="text-sm text-grey mb-6">
+            Please log in to use the APPC ChatBot and ask questions about committee documents.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className={"px-5 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-lg font-semibold transition"}
+          >
+            Login to Chat
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <SidebarLayout
-      title="Chat"
-      subtitle="Ask questions about committee documents using the APPC ChatBot."
-    >
-      {/* Removed 'max-w-5xl mx-auto'. 
-        Using 'w-full flex-1' to stretch fully across the SidebarLayout's main area.
-      */}
-      <div className="w-full flex-1 h-[calc(100vh-7rem)] max-h-[900px] flex flex-col">
+    <div className="w-full flex-1 h-[calc(100vh-7rem)] max-h-[900px] flex flex-col">
 
         {/* Main Chat Area */}
         <section className="flex-1 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
@@ -181,6 +198,5 @@ export default function Chat() {
           </form>
         </section>
       </div>
-    </SidebarLayout>
   );
 }

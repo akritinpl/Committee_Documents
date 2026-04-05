@@ -6,7 +6,6 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from .models import DemoDoc
 from usermanagement.models import CustomUser
 from urllib.parse import urlparse
 from datetime import datetime

@@ -1,12 +1,9 @@
-import random
-import string
 from datetime import timedelta
 from django.utils import timezone
 from django.core.mail import EmailMessage
 from django.http import JsonResponse
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from .tasks import EmailService
@@ -91,7 +88,9 @@ def verify_otp(request):
     
 
     try:
+
         verification = EmailVerification.objects.get(email=email)
+
     except EmailVerification.DoesNotExist:
         return Response(
             {'error': 'No verification request found for this email'},
@@ -207,6 +206,7 @@ def login(request):
 
     try:
         isValid = is_valid_email(tempEmail)
+
         if not isValid:
             return Response(
                 {'error': 'Invalid email format. Must be a gettysburg.edu email.'},
@@ -253,7 +253,7 @@ def login(request):
         
     except CustomUser.DoesNotExist:
         return Response(
-            {"error": "No USER: Invalid email or password"},
+            {"error": "Invalid email or password"},
             status=status.HTTP_401_UNAUTHORIZED
         )      
 

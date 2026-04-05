@@ -1,12 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import SidebarLayout from "../components/SidebarLayout";
 import { useAuth } from "../context/AuthContext";
 import api from "../api";
 import { toast } from "react-toastify";
 import * as cls from "../styles/classes"
 
 function Upload() {
-  const { token } = useAuth();
+  const { token, isStaff } = useAuth();
   const [files, setFiles] = useState([]);
   const [successMessage, setSuccessMessage] = useState("")
   const [uploading, setUploading] = useState(false);
@@ -31,6 +30,33 @@ function Upload() {
       ])
     })();
   }, [token, successMessage])
+
+  if (!token) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-full">
+        <div className="max-w-lg w-full bg-white rounded-3xl border border-silver p-10 text-center shadow-sm">
+          <h1 className="text-2xl font-heading font-bold text-navy mb-3">Upload Documents</h1>
+          <p className="text-sm text-grey mb-6">
+            Uploading documents requires signing in with your Gettysburg College account.
+          </p>
+          <a href="/login" className={cls.btnPrimary}>Login</a>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isStaff) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-full">
+        <div className="max-w-lg w-full bg-white rounded-3xl border border-silver p-10 text-center shadow-sm">
+          <h1 className="text-2xl font-heading font-bold text-navy mb-3">Access denied</h1>
+          <p className="text-sm text-grey">
+            Upload access is restricted to staff members only.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const addFiles = (newFiles) => {
     if (!newFiles?.length) return;
@@ -120,11 +146,14 @@ function Upload() {
   };
 
   return (
-    <SidebarLayout
-      title="Upload Documents"
-      subtitle="Add new committee documents to the knowledge base."
-    >
-      <div className="flex flex-col items-center justify-center min-h-full">
+    <div className="flex flex-col items-center justify-center min-h-full">
+      <div className="w-full max-w-2xl mb-8">
+        <h1 className="text-3xl font-heading font-bold text-navy mb-2">Upload Documents</h1>
+        <p className="text-sm text-grey">
+          Add new committee documents to the knowledge base.
+        </p>
+      </div>
+      <div className="w-full max-w-2xl">
         <div className="w-full max-w-2xl">
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-blue-950 mb-2">
@@ -244,7 +273,7 @@ function Upload() {
           {/*  */}
         </div>
       </div>
-    </SidebarLayout>
+    </div>
   );
 }
 

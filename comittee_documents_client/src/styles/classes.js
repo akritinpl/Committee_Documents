@@ -1,5 +1,5 @@
 export const inputClass = "w-full px-4 py-2.5 rounded-lg border border-silver bg-alabaster text-eta text-black placeholder-silver outline-none focus:border-G_orange focus:ring-2 focus:ring-G_orange/10 focus:bg-white transition"
 export const labelClass = "text-xs font-semibold text-navy uppercase tracking-widest"
-export const btnPrimary = "w-full py-2.5 bg-G_orange hover:brightness-90 active:scale-[0.98] text-white text-eta font-heading font-semibold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-export const btnGhost = "px-4 py-2.5 border border-silver text-grey text-eta font-heading font-semibold rounded-lg hover:bg-alabaster transition"
-export const btnSecondary = "px-4 py-2.5 bg-G_orange hover:brightness-90 active:scale-[0.98] text-white text-eta font-heading font-semibold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+export const btnPrimary = "w-full inline-flex items-center justify-center py-2.5 bg-G_orange hover:brightness-90 active:scale-[0.98] text-white text-eta font-heading font-semibold rounded-lg transition no-underline disabled:opacity-50 disabled:cursor-not-allowed"
+export const btnGhost = "inline-flex items-center justify-center px-4 py-2.5 border border-silver text-grey text-eta font-heading font-semibold rounded-lg hover:bg-alabaster transition no-underline"
+export const btnSecondary = "inline-flex items-center justify-center px-4 py-2.5 bg-G_orange hover:brightness-90 active:scale-[0.98] text-white text-eta font-heading font-semibold rounded-lg transition no-underline disabled:opacity-50 disabled:cursor-not-allowed"

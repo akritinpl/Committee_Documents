@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import SidebarLayout from "../components/SidebarLayout"
 import api from "../api"
 import * as cls from "../styles/classes"
 
@@ -254,75 +253,77 @@ export default function Search() {
   // Browse mode: full-width document list 
   if (!isSearchMode) {
     return (
-      <SidebarLayout title="Search Documents" subtitle="Find committee documents by keyword, course, member, or date.">
-        <div className="max-w-3xl ml-10 space-y-4">
-          {searchBar}
-
-          <div className="mt-20">
-            {loading && <p className="text-xs text-grey">Loading…</p>}
-
-            {!loading && results.length > 0 && (
-              <>
-                <div className="bg-white rounded-xl border border-silver shadow-sm overflow-hidden mt-8">
-                  <div className="grid grid-cols-[1fr_40px] gap-6 px-6 py-3 bg-alabaster border-b border-silver">
-                    <span className={cls.labelClass}>Title</span>
-                    <span />
-                  </div>
-                  {paginated.map((doc, i) => (
-                    <div
-                      key={doc.document_id}
-                      className={`grid grid-cols-[1fr_40px] gap-6 items-center px-6 py-4 ${i < paginated.length - 1 ? "border-b border-silver" : ""} hover:bg-alabaster/50 transition`}
-                    >
-                      <div className="min-w-0 flex items-center gap-3">
-                        <FileIcon />
-                        <a
-                          href={doc.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-heading text-sm text-black hover:text-G_orange hover:underline truncate block"
-                        >
-                          {doc.filename}
-                        </a>
-                      </div>
-                      <button
-                        onClick={() => { setIsSearchMode(true); setSelectedDoc(doc) }}
-                        title="Preview"
-                        className="p-1.5 rounded-lg text-navy hover:text-G_orange hover:bg-alabaster transition"
-                      >
-                        <EyeIcon />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-center justify-end gap-4 mt-3">
-                  <p className={cls.labelClass}>{results.length} document{results.length !== 1 ? "s" : ""}</p>
-                  {totalPages > 1 && (
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => setPage(p => p - 1)} disabled={page === 1} className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
-                        <ChevronLeft />
-                      </button>
-                      <span className="text-xs text-grey font-heading">{page} / {totalPages}</span>
-                      <button onClick={() => setPage(p => p + 1)} disabled={page === totalPages} className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
-                        <ChevronRight />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
+      <div className="max-w-3xl ml-10 space-y-4">
+        <div className="space-y-2">
+          <h1 className="font-heading text-3xl font-bold text-navy">Search Documents</h1>
+          <p className="text-sm text-grey">Find committee documents by keyword, course, member, or date.</p>
         </div>
-      </SidebarLayout>
+
+        {searchBar}
+
+        <div className="mt-20">
+          {loading && <p className="text-xs text-grey">Loading…</p>}
+
+          {!loading && results.length > 0 && (
+            <>
+              <div className="bg-white rounded-xl border border-silver shadow-sm overflow-hidden mt-8">
+                <div className="grid grid-cols-[1fr_40px] gap-6 px-6 py-3 bg-alabaster border-b border-silver">
+                  <span className={cls.labelClass}>Title</span>
+                  <span />
+                </div>
+                {paginated.map((doc, i) => (
+                  <div
+                    key={doc.document_id}
+                    className={`grid grid-cols-[1fr_40px] gap-6 items-center px-6 py-4 ${i < paginated.length - 1 ? "border-b border-silver" : ""} hover:bg-alabaster/50 transition`}
+                  >
+                    <div className="min-w-0 flex items-center gap-3">
+                      <FileIcon />
+                      <a
+                        href={doc.file_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-heading text-sm text-black hover:text-G_orange hover:underline truncate block"
+                      >
+                        {doc.filename}
+                      </a>
+                    </div>
+                    <button
+                      onClick={() => { setIsSearchMode(true); setSelectedDoc(doc) }}
+                      title="Preview"
+                      className="p-1.5 rounded-lg text-navy hover:text-G_orange hover:bg-alabaster transition"
+                    >
+                      <EyeIcon />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-end gap-4 mt-3">
+                <p className={cls.labelClass}>{results.length} document{results.length !== 1 ? "s" : ""}</p>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setPage(p => p - 1)} disabled={page === 1} className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
+                      <ChevronLeft />
+                    </button>
+                    <span className="text-xs text-grey font-heading">{page} / {totalPages}</span>
+                    <button onClick={() => setPage(p => p + 1)} disabled={page === totalPages} className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
+                      <ChevronRight />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     )
   }
 
   // Search: two-panel with sticky preview
   return (
-    <SidebarLayout title="Search Documents" subtitle="Find committee documents by keyword, course, member, or date.">
-      <div ref={containerRef} className="flex h-full">
+    <div ref={containerRef} className="flex h-full">
 
-        {/* Left panel */}
+      {/* Left panel */}
         <div className="flex flex-col shrink-0 min-h-0" style={{ width: leftWidth }}>
           <div className="shrink-0">{searchBar}</div>
 
@@ -428,6 +429,5 @@ export default function Search() {
         </div>
 
       </div>
-    </SidebarLayout>
   )
 }
