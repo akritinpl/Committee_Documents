@@ -12,18 +12,10 @@ TITLE_MAX_LENGTH = 60
 
 
 def _enforce_session_limit(user):
-    user_sessions = Session.objects.filter(user_id=user).order_by('-last_updated')
+    user_sessions = Session.objects.filter(user_id=user)
     if user_sessions.count() > SESSION_LIMIT:
-        oldest = user_sessions[SESSION_LIMIT:]
+        oldest = user_sessions.order_by('-last_updated')[SESSION_LIMIT:]
         Session.objects.filter(session_id__in=[s.session_id for s in oldest]).delete()
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def new_session_view(request):
-    session = Session.objects.create(user_id=request.user)
-    _enforce_session_limit(request.user)
-    return Response({"session_id": str(session.session_id)}, status=status.HTTP_201_CREATED)
 
 
 @api_view(['GET'])
@@ -49,7 +41,7 @@ def session_messages_view(request, session_id):
     except Session.DoesNotExist:
         return Response({"error": "Session not found."}, status=404)
 
-    messages = Message.objects.filter(session_id=session).order_by('timestamp')
+    messages = Message.objects.filter(session_id=session).order_by('timestamp', 'message_id')
     data = [
         {"role": "user" if msg.role == Message.Role.USER else "ai", "content": msg.content}
         for msg in messages
@@ -80,7 +72,7 @@ def rename_session_view(request, session_id):
     if not title:
         return Response({"error": "Title cannot be empty."}, status=400)
 
-    session.session_title = title[:100]
+    session.session_title = title[:TITLE_MAX_LENGTH]
     session.save(update_fields=['session_title'])
     return Response({"session_id": str(session.session_id), "title": session.session_title})
 
@@ -126,7 +118,7 @@ def chat_query_view(request):
         Message.objects.create(session_id=session, role=Message.Role.ASSISTANT, content=result["answer"])
         session.last_updated = timezone.now()
         if is_first_message and not session.session_title:
-            session.session_title = rag.generate_title(user_query)
+            session.session_title = rag.generate_title(user_query)[:TITLE_MAX_LENGTH]
         session.save(update_fields=['last_updated', 'session_title'])
 
         result["session_id"] = str(session.session_id)

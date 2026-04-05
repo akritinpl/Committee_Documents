@@ -10,9 +10,6 @@ class Session(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     last_updated = models.DateTimeField(default=timezone.now) # Update only after new messages
 
-    class Meta:
-        ordering = ['-last_updated']
-
 class Message(models.Model):
 
     class Role(models.TextChoices):
@@ -28,6 +25,4 @@ class Message(models.Model):
     def __str__(self):
         return f"{self.role} @ {self.timestamp}"
 
-    class Meta:
-        ordering = ['timestamp']
 

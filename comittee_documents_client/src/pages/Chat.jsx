@@ -110,8 +110,9 @@ export default function Chat() {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim() || isLoading) return;
 
+    const isNewSession = !sessionId;
     const userMessage = { role: "user", content: inputValue };
     setMessages((prev) => [...prev, userMessage]);
     setInputValue("");
@@ -129,21 +130,9 @@ export default function Chat() {
 
       if (data.session_id) setSessionId(data.session_id);
 
-      if (data.session_id) {
-        setSessions((prev) => {
-          const exists = prev.some((s) => s.session_id === data.session_id);
-          if (!exists) {
-            // First message — add session to sidebar (cap at 10)
-            const newSession = { session_id: data.session_id, title: data.session_title || "New Chat" };
-            return [newSession, ...prev].slice(0, 10);
-          }
-          if (data.session_title) {
-            return prev.map((s) =>
-              s.session_id === data.session_id ? { ...s, title: data.session_title } : s
-            );
-          }
-          return prev;
-        });
+      // Sync sidebar from DB on the first message of a new session
+      if (isNewSession && data.session_id) {
+        await loadSessions();
       }
 
       setMessages((prev) => [
@@ -204,7 +193,7 @@ export default function Chat() {
                       className="w-full px-3 py-2.5 text-sm text-navy bg-white rounded-lg outline-none border border-orange-300 shadow-sm"
                     />
                   ) : (
-                    <div className={`flex items-center gap-2 rounded-lg px-2 py-2 transition-colors ${
+                    <div className={`flex items-center gap-2 rounded-lg px-2 py-2 transition-colors overflow-hidden ${
                       isActive ? "bg-white shadow-sm border-l-2 border-orange-500" : "hover:bg-white border-l-2 border-transparent"
                     }`}>
                       <button
