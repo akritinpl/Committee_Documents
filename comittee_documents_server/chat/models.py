@@ -17,7 +17,7 @@ class Message(models.Model):
 
     class Role(models.TextChoices):
         USER = 'user', 'User'
-        MODEL = 'model', 'Model'
+        ASSISTANT = 'assistant', 'Assistant'
 
     message_id = models.UUIDField(default=uuid.uuid4,primary_key=True,unique=True,editable=False)
     session_id = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='messages', null=False)
