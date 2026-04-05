@@ -86,9 +86,6 @@ export default function Search() {
   const paginated = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   const hasActiveFilters = !!(query || subject || courseNumber || members || dateFrom || dateTo)
 
-  useEffect(() => {
-    fetchResults({})
-  }, [])
 
   useEffect(() => {
     if (!selectedDoc?.file_url) {
@@ -127,15 +124,15 @@ export default function Search() {
 
     try {
       const res = await api.searchDocs(params)
-      const docs = res.data.results
+      const docs = res.data.results || []
       setResults(docs)
 
       if (selectedDoc) {
         const stillPresent = docs.some(d => d.document_id === selectedDoc.document_id)
         if (!stillPresent) {
-          setSelectedDoc(hasFilters && docs.length > 0 ? docs[0] : null)
+          setSelectedDoc(docs.length > 0 ? docs[0] : null)
         }
-      } else if (hasFilters && docs.length > 0) {
+      } else if (docs.length > 0) {
         setSelectedDoc(docs[0])
       }
     } catch (err) {
@@ -164,7 +161,9 @@ export default function Search() {
     setDateTo("")
     setShowFilters(false)
     setSelectedDoc(null)
-    fetchResults({})
+    setResults([])
+    setIsSearchMode(false)
+    setPage(1)
   }
 
   function handleBackToBrowse() {
@@ -217,49 +216,51 @@ export default function Search() {
         </button>
       </div>
 
-      {showFilters && (
-        <div className="bg-white border border-silver rounded-xl shadow-sm p-4 mt-8 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label className={cls.labelClass}>Subject</label>
-              <input type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="e.g. HIST" className={cls.inputClass + " py-1.5"} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className={cls.labelClass}>Course No.</label>
-              <input type="number" value={courseNumber} onChange={e => setCourseNumber(e.target.value)} placeholder="e.g. 105" className={cls.inputClass + " py-1.5"} />
-            </div>
-            <div className="flex flex-col gap-1 col-span-2">
-              <label className={cls.labelClass}>Member</label>
-              <input type="text" value={members} onChange={e => setMembers(e.target.value)} placeholder="e.g. John Smith" className={cls.inputClass + " py-1.5"} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className={cls.labelClass}>Date From</label>
-              <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className={cls.inputClass + " py-1.5"} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className={cls.labelClass}>Date To</label>
-              <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className={cls.inputClass + " py-1.5"} />
-            </div>
+      <div className={`bg-white border border-silver rounded-xl shadow-sm p-6 mt-8 space-y-6 transition-all duration-300 ease-in-out ${showFilters ? 'opacity-100 max-h-[500px] overflow-visible' : 'opacity-0 max-h-0 overflow-hidden'}`}>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-heading font-semibold text-navy">Subject</label>
+            <input type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="e.g. HIST" className="px-3 py-2.5 border border-silver rounded-lg text-sm placeholder-silver focus:border-G_orange focus:ring-2 focus:ring-G_orange/10 transition" />
           </div>
-          <div className="flex gap-2 justify-end">
-            <button onClick={handleClear} className={cls.btnGhost}>Clear</button>
-            <button onClick={handleSearch} className={cls.btnSecondary}>Apply</button>
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-heading font-semibold text-navy">Course Number</label>
+            <input type="number" value={courseNumber} onChange={e => setCourseNumber(e.target.value)} placeholder="e.g. 105" className="px-3 py-2.5 border border-silver rounded-lg text-sm placeholder-silver focus:border-G_orange focus:ring-2 focus:ring-G_orange/10 transition" style={{WebkitAppearance: 'none', MozAppearance: 'textfield'}} />
+          </div>
+          <div className="flex flex-col gap-2 md:col-span-2 lg:col-span-1">
+            <label className="text-sm font-heading font-semibold text-navy">Member</label>
+            <input type="text" value={members} onChange={e => setMembers(e.target.value)} placeholder="e.g. John Smith" className="px-3 py-2.5 border border-silver rounded-lg text-sm placeholder-silver focus:border-G_orange focus:ring-2 focus:ring-G_orange/10 transition" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-heading font-semibold text-navy">Date From</label>
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="px-3 py-2.5 border border-silver rounded-lg text-sm focus:border-G_orange focus:ring-2 focus:ring-G_orange/10 transition" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-heading font-semibold text-navy">Date To</label>
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="px-3 py-2.5 border border-silver rounded-lg text-sm focus:border-G_orange focus:ring-2 focus:ring-G_orange/10 transition" />
           </div>
         </div>
-      )}
+        <div className="flex gap-3 justify-end pt-4 border-t border-silver/50">
+          <button onClick={handleClear} className="px-4 py-2 text-sm font-heading font-semibold text-grey bg-gray-100 hover:bg-gray-200 rounded-lg transition">Clear</button>
+          <button onClick={handleSearch} className="px-4 py-2 text-sm font-heading font-semibold text-white bg-G_orange hover:bg-orange-600 rounded-lg transition">Apply Filters</button>
+        </div>
+      </div>
     </>
   )
 
   // Browse mode: full-width document list 
   if (!isSearchMode) {
     return (
-      <div className="max-w-3xl ml-10 space-y-4">
+      <div className="max-w-5xl mx-auto space-y-4">
         <div className="space-y-2">
           <h1 className="font-heading text-3xl font-bold text-navy">Search Documents</h1>
           <p className="text-sm text-grey">Find committee documents by keyword, course, member, or date.</p>
         </div>
 
-        {searchBar}
+        <div className="flex justify-center">
+          <div className="w-full max-w-2xl">
+            {searchBar}
+          </div>
+        </div>
 
         <div className="mt-20">
           {loading && <p className="text-xs text-grey">Loading…</p>}
@@ -314,12 +315,49 @@ export default function Search() {
               </div>
             </>
           )}
+
+          {!loading && results.length === 0 && (
+            <div className="text-center mt-20">
+              <svg className="w-16 h-16 text-silver mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+              </svg>
+              <p className="text-lg font-heading font-semibold text-navy mb-2">Search Documents</p>
+              <p className="text-sm text-grey">Use the search bar above to find committee documents by keyword, course, member, or date.</p>
+            </div>
+          )}
         </div>
       </div>
     )
   }
 
   // Search: two-panel with sticky preview
+  if (results.length === 0) {
+    return (
+      <div className="max-w-5xl mx-auto space-y-4">
+        <div className="space-y-2">
+          <h1 className="font-heading text-3xl font-bold text-navy">Search Documents</h1>
+          <p className="text-sm text-grey">Find committee documents by keyword, course, member, or date.</p>
+        </div>
+
+        <div className="flex justify-center">
+          <div className="w-full max-w-2xl">
+            {searchBar}
+          </div>
+        </div>
+
+        <div className="mt-20">
+          <div className="text-center mt-20">
+            <svg className="w-16 h-16 text-silver mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+            </svg>
+            <p className="text-lg font-heading font-semibold text-navy mb-2">No Results Found</p>
+            <p className="text-sm text-grey">Try adjusting your search criteria or clearing filters.</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div ref={containerRef} className="flex h-full">
 
@@ -336,23 +374,52 @@ export default function Search() {
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 min-h-0">
-            {paginated.map(doc => (
-              <button
-                key={doc.document_id}
+            {paginated.map((doc, index) => (
+              <div
+                key={doc?.document_id || index}
                 onClick={() => setSelectedDoc(doc)}
-                className={`w-full text-left rounded-xl border px-3 py-3 transition ${
-                  selectedDoc?.document_id === doc.document_id
-                    ? "border-G_orange bg-G_orange/5 shadow-sm"
-                    : "border-silver bg-white hover:border-G_orange hover:shadow-sm"
+                className={`w-full cursor-pointer rounded-xl border-2 p-5 transition-all duration-200 group ${
+                  selectedDoc?.document_id === doc?.document_id
+                    ? "border-G_orange bg-gradient-to-r from-G_orange/5 to-orange-50 shadow-lg ring-2 ring-G_orange/20"
+                    : "border-gray-200 bg-white hover:border-G_orange hover:shadow-md hover:bg-gradient-to-r hover:from-gray-50 hover:to-orange-50/30"
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <FileIcon />
-                  <p className="font-heading text-sm font-semibold text-black truncate leading-snug">
-                    {doc.filename}
-                  </p>
+                <div className="flex items-center gap-4">
+                  <div className={`flex-shrink-0 p-2 rounded-lg transition-colors ${
+                    selectedDoc?.document_id === doc?.document_id
+                      ? "bg-G_orange/10"
+                      : "bg-gray-100 group-hover:bg-G_orange/10"
+                  }`}>
+                    <FileIcon />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className={`font-heading text-base font-semibold truncate transition-colors ${
+                      selectedDoc?.document_id === doc?.document_id
+                        ? "text-G_orange"
+                        : "text-navy group-hover:text-G_orange"
+                    }`}>
+                      {doc?.filename || 'Unknown Document'}
+                    </h3>
+                    <div className="flex flex-col gap-1 mt-2">
+                      {doc?.meeting_date && (
+                        <p className="text-sm text-gray-600 font-semibold">
+                          Meeting Date: {new Date(doc.meeting_date).toLocaleDateString()}
+                        </p>
+                      )}
+                      {doc?.uploaded_at && (
+                        <p className="text-sm text-gray-600 font-semibold">
+                          Date: {new Date(doc.uploaded_at).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <svg className="w-5 h-5 text-G_orange" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
 
@@ -405,7 +472,7 @@ export default function Search() {
                 </div>
               )}
               {!previewLoading && blobUrl && (
-                <iframe src={blobUrl} title={selectedDoc.filename} className="flex-1 w-full border-0" />
+                <embed src={blobUrl} type="application/pdf" className="flex-1 w-full border-0" title={selectedDoc.filename} />
               )}
               {!previewLoading && !blobUrl && (
                 <div className="flex-1 flex items-center justify-center">
@@ -423,7 +490,9 @@ export default function Search() {
               <svg className="w-14 h-14 text-silver" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <p className="text-sm text-grey">Select a document to preview</p>
+              <p className="text-sm text-grey">
+                {results.length === 0 ? "No documents found matching your search." : "Select a document to preview"}
+              </p>
             </div>
           )}
         </div>

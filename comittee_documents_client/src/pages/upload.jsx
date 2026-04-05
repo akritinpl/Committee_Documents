@@ -13,6 +13,8 @@ function Upload() {
   const [recentUploads, setRecentUploads] = useState([])
   const inputRef = useRef(null);
   const [deletingDocId, setDeletingDocId] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -256,12 +258,19 @@ function Upload() {
                     Uploaded at: {new Date(document.uploaded_at).toLocaleString()}
                   </span>
 
-                  <span className="text-xs text-blue-950 font-bold">
-                    Meeting Date: {document.meeting_date}
+                  <span className={`text-xs font-semibold ${
+                    document.status.toLowerCase() === 'completed' ? 'text-green-600' :
+                    document.status.toLowerCase() === 'processing' ? 'text-yellow-600' :
+                    document.status.toLowerCase() === 'failed' ? 'text-red-600' : 'text-gray-500'
+                  }`}>
+                    Status: {document.status ? document.status.charAt(0).toUpperCase() + document.status.slice(1) : 'Unknown'}
                   </span>
                 </div>
                 <button
-                  onClick={() => handleDelete(document.document_id)}
+                  onClick={() => {
+                    setDocumentToDelete(document);
+                    setShowDeleteModal(true);
+                  }}
                   disabled={deletingDocId === document.document_id}
                   className="px-3 py-1 text-xs font-semibold text-orange-500 border border-red-200 rounded-md hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -273,6 +282,34 @@ function Upload() {
           {/*  */}
         </div>
       </div>
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 my-2">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Confirm Delete</h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Are you sure you want to delete <b>{documentToDelete?.filename}</b>?
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowDeleteModal(false)}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  handleDelete(documentToDelete.document_id);
+                  setShowDeleteModal(false);
+                }}
+                className="px-4 py-2 text-sm font-medium text-white bg-orange-500 rounded-md hover:bg-orange-600"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
