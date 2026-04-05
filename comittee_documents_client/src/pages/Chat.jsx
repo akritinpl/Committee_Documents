@@ -1,16 +1,24 @@
 import React, { useState, useRef, useEffect } from "react";
 import SidebarLayout from "../components/SidebarLayout";
 import ReactMarkdown from "react-markdown";
-import api from "../api"; // Uses your teammate's API wrapper
+import api from "../api";
+import { useAuth } from "../context/AuthContext";
 
 export default function Chat() {
+  const { token } = useAuth();
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [sessionId, setSessionId] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const [editingId, setEditingId] = useState(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const messagesEndRef = useRef(null);
+  const editInputRef = useRef(null);
+  const abortControllerRef = useRef(null);
 
-  // Auto-scroll to the newest message
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -18,6 +26,87 @@ export default function Chat() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Load sessions whenever the token becomes available
+  useEffect(() => {
+    if (token) loadSessions();
+  }, [token]);
+
+  // Reset chat state on mount
+  useEffect(() => {
+    handleNewChat();
+  }, []);
+
+  // Focus the rename input when it appears
+  useEffect(() => {
+    if (editingId) editInputRef.current?.focus();
+  }, [editingId]);
+
+  const loadSessions = async () => {
+    try {
+      const { data } = await api.getSessions(token);
+      setSessions(data);
+    } catch (error) {
+      console.error("Failed to load sessions:", error);
+    }
+  };
+
+  const handleNewChat = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
+    setMessages([]);
+    setInputValue("");
+    setSessionId(null);
+  };
+
+  const handleDeleteSession = async () => {
+    const id = confirmDeleteId;
+    setConfirmDeleteId(null);
+    try {
+      await api.deleteSession(id, token);
+      setSessions((prev) => prev.filter((s) => s.session_id !== id));
+      if (id === sessionId) handleNewChat();
+    } catch (error) {
+      console.error("Failed to delete session:", error);
+    }
+  };
+
+  const handleSelectSession = async (id) => {
+    if (id === sessionId) return;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
+    setMessages([]);
+    setInputValue("");
+    setSessionId(id);
+    try {
+      const { data } = await api.getSessionMessages(id, token);
+      setMessages(data);
+    } catch (error) {
+      console.error("Failed to load session messages:", error);
+    }
+  };
+
+  const handleStartRename = (session) => {
+    setEditingId(session.session_id);
+    setEditingTitle(session.title);
+  };
+
+  const handleRename = async (id) => {
+    const title = editingTitle.trim();
+    if (!title) { setEditingId(null); return; }
+    try {
+      await api.renameSession(id, title, token);
+      setSessions((prev) =>
+        prev.map((s) => s.session_id === id ? { ...s, title } : s)
+      );
+    } catch (error) {
+      console.error("Failed to rename session:", error);
+    } finally {
+      setEditingId(null);
+    }
+  };
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -28,28 +117,48 @@ export default function Chat() {
     setInputValue("");
     setIsLoading(true);
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
-      // Call the endpoint via the api.js helper
-      const { data } = await api.sendChatQuery({ query: userMessage.content });
+      const { data } = await api.sendChatQuery(
+        { query: userMessage.content, session_id: sessionId },
+        token,
+        controller.signal
+      );
 
-      const aiMessage = {
-        role: "ai",
-        content: data.answer,
-        sources: data.sources,
-      };
+      if (data.session_id) setSessionId(data.session_id);
 
-      setMessages((prev) => [...prev, aiMessage]);
+      if (data.session_id) {
+        setSessions((prev) => {
+          const exists = prev.some((s) => s.session_id === data.session_id);
+          if (!exists) {
+            // First message — add session to sidebar (cap at 10)
+            const newSession = { session_id: data.session_id, title: data.session_title || "New Chat" };
+            return [newSession, ...prev].slice(0, 10);
+          }
+          if (data.session_title) {
+            return prev.map((s) =>
+              s.session_id === data.session_id ? { ...s, title: data.session_title } : s
+            );
+          }
+          return prev;
+        });
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        { role: "ai", content: data.answer, sources: data.sources },
+      ]);
     } catch (error) {
+      if (error.name === "AbortError") return;
       console.error("Error calling chat API:", error);
       setMessages((prev) => [
         ...prev,
-        {
-          role: "ai",
-          content: "**Error:** Could not connect to the document server.",
-        },
+        { role: "ai", content: "**Error:** Could not connect to the document server." },
       ]);
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   };
 
@@ -58,10 +167,73 @@ export default function Chat() {
       title="Chat"
       subtitle="Ask questions about committee documents using the APPC ChatBot."
     >
-      {/* Removed 'max-w-5xl mx-auto'. 
-        Using 'w-full flex-1' to stretch fully across the SidebarLayout's main area.
-      */}
-      <div className="w-full flex-1 h-[calc(100vh-7rem)] max-h-[900px] flex flex-col">
+      <div className="w-full flex-1 h-[calc(100vh-7rem)] max-h-[900px] flex gap-4">
+
+        {/* Sessions Sidebar */}
+        {sessions.length > 0 && (
+        <aside className="w-52 shrink-0 flex flex-col">
+          <div className="px-1 pt-[17px] pb-3 flex items-center justify-between">
+            <span className="text-xs font-semibold text-grey uppercase tracking-wider">Previous chats</span>
+            <div className="relative group/newchat">
+              <button
+                onClick={handleNewChat}
+                className="w-6 h-6 flex items-center justify-center rounded-md text-grey hover:text-navy hover:bg-white transition-colors text-lg leading-none"
+              >
+                +
+              </button>
+              <span className="pointer-events-none absolute right-0 top-full mt-1 px-2 py-1 text-xs bg-navy text-white rounded whitespace-nowrap opacity-0 group-hover/newchat:opacity-100 transition-opacity">
+                New chat
+              </span>
+            </div>
+          </div>
+          <ul className="flex-1 overflow-y-auto space-y-0.5">
+            {sessions.map((s) => {
+              const isActive = s.session_id === sessionId;
+              return (
+                <li key={s.session_id} className="group">
+                  {editingId === s.session_id ? (
+                    <input
+                      ref={editInputRef}
+                      value={editingTitle}
+                      onChange={(e) => setEditingTitle(e.target.value)}
+                      onBlur={() => handleRename(s.session_id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleRename(s.session_id);
+                        if (e.key === "Escape") setEditingId(null);
+                      }}
+                      className="w-full px-3 py-2.5 text-sm text-navy bg-white rounded-lg outline-none border border-orange-300 shadow-sm"
+                    />
+                  ) : (
+                    <div className={`flex items-center gap-2 rounded-lg px-2 py-2 transition-colors ${
+                      isActive ? "bg-white shadow-sm border-l-2 border-orange-500" : "hover:bg-white border-l-2 border-transparent"
+                    }`}>
+                      <button
+                        onClick={() => handleSelectSession(s.session_id)}
+                        onDoubleClick={() => handleStartRename(s)}
+                        className={`flex-1 min-w-0 text-left text-sm truncate transition-colors ${
+                          isActive ? "text-navy font-medium" : "text-grey group-hover:text-navy"
+                        }`}
+                        title={`${s.title}\nDouble-click to rename`}
+                      >
+                        {s.title}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDeleteId(s.session_id)}
+                        title="Delete chat"
+                        className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded text-silver hover:text-red-500"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                        </svg>
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+        )}
 
         {/* Main Chat Area */}
         <section className="flex-1 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
@@ -83,13 +255,12 @@ export default function Chat() {
               messages.map((msg, index) => (
                 <div
                   key={index}
-                  className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"
-                    }`}
+                  className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div
                     className={`max-w-[75%] p-4 rounded-xl shadow-sm text-sm ${msg.role === "user"
-                        ? "bg-blue-50 text-blue-950 border border-blue-100" // User style matching theme
-                        : "bg-white text-gray-700 border border-gray-200"   // AI style
+                        ? "bg-blue-50 text-blue-950 border border-blue-100"
+                        : "bg-white text-gray-700 border border-gray-200"
                       }`}
                   >
                     {/* Render Markdown Content */}
@@ -181,6 +352,30 @@ export default function Chat() {
           </form>
         </section>
       </div>
+
+      {/* Delete confirmation modal */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-white rounded-xl shadow-lg p-6 w-80 flex flex-col gap-4">
+            <p className="text-sm text-navy font-bold">Delete this chat?</p>
+            <p className="text-xs text-grey">This conversation will be permanently removed.</p>
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="px-4 py-2 text-sm rounded-lg border border-silver text-grey hover:bg-alabaster transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteSession}
+                className="px-4 py-2 text-sm rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </SidebarLayout>
   );
 }

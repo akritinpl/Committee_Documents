@@ -85,7 +85,7 @@ const api = {
     return handleResponse(response);
   },
 
-  sendChatQuery: async (body, token) => {
+  sendChatQuery: async (body, token, signal) => {
     const response = await fetch(`http://localhost:8000/chat/query/`, {
       method: 'POST',
       headers: {
@@ -93,6 +93,60 @@ const api = {
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       body: JSON.stringify(body),
+      credentials: 'include',
+      signal,
+    });
+    return handleResponse(response);
+  },
+
+  newChatSession: async (token) => {
+    const response = await fetch(`http://localhost:8000/chat/session/new/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      credentials: 'include'
+    });
+    return handleResponse(response);
+  },
+
+  getSessions: async (token) => {
+    const response = await fetch(`http://localhost:8000/chat/sessions/`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include'
+    });
+    return handleResponse(response);
+  },
+
+  deleteSession: async (sessionId, token) => {
+    const response = await fetch(`http://localhost:8000/chat/session/${sessionId}/delete/`, {
+      method: 'DELETE',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include'
+    });
+    if (response.status === 204) return { data: null };
+    return handleResponse(response);
+  },
+
+  getSessionMessages: async (sessionId, token) => {
+    const response = await fetch(`http://localhost:8000/chat/session/${sessionId}/messages/`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include'
+    });
+    return handleResponse(response);
+  },
+
+  renameSession: async (sessionId, title, token) => {
+    const response = await fetch(`http://localhost:8000/chat/session/${sessionId}/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ title }),
       credentials: 'include'
     });
     return handleResponse(response);
