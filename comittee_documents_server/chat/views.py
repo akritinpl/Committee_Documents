@@ -97,14 +97,9 @@ def chat_query_view(request):
         _enforce_session_limit(request.user)
 
     # Load conversation history for this session (most recent HISTORY_LIMIT messages)
-    prior_messages = Message.objects.filter(session_id=session).order_by('-timestamp')[:HISTORY_LIMIT]
-    chat_history = [
-        {
-            "role": msg.role,
-            "content": msg.content
-        }
-        for msg in reversed(prior_messages)
-    ]
+    prior_messages = list(Message.objects.filter(session_id=session).order_by('-timestamp')[:HISTORY_LIMIT])
+    prior_messages.reverse()
+    chat_history = [{"role": msg.role, "content": msg.content} for msg in prior_messages]
 
     # Auto-title: set on the first message of this session
     is_first_message = len(chat_history) == 0

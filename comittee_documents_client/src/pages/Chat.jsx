@@ -160,7 +160,7 @@ export default function Chat() {
 
         {/* Sessions Sidebar */}
         {sessions.length > 0 && (
-        <aside className="w-52 shrink-0 flex flex-col">
+        <aside className="w-64 shrink-0 flex flex-col">
           <div className="px-1 pt-[17px] pb-3 flex items-center justify-between">
             <span className="text-xs font-semibold text-grey uppercase tracking-wider">Previous chats</span>
             <div className="relative group/newchat">
@@ -199,7 +199,7 @@ export default function Chat() {
                       <button
                         onClick={() => handleSelectSession(s.session_id)}
                         onDoubleClick={() => handleStartRename(s)}
-                        className={`flex-1 min-w-0 text-left text-sm truncate transition-colors ${
+                        className={`flex-1 min-w-0 text-left text-sm line-clamp-2 transition-colors ${
                           isActive ? "text-navy font-medium" : "text-grey group-hover:text-navy"
                         }`}
                         title={`${s.title}\nDouble-click to rename`}
