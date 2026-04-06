@@ -60,12 +60,13 @@ def match_subject(subject_query: str) -> str:
         if sq_norm in NORMALIZED_MAPPING:
             return NORMALIZED_MAPPING[sq_norm]
             
-        for norm_name, abbrev in NORMALIZED_MAPPING.items():
-            if sq_norm in norm_name or norm_name in sq_norm:
-                return abbrev
+        if len(sq_norm) >= 3: 
+            for norm_name, abbrev in NORMALIZED_MAPPING.items():
+                if sq_norm in norm_name or norm_name in sq_norm:
+                    return abbrev
                 
-        matches = difflib.get_close_matches(sq_norm, NORMALIZED_MAPPING.keys(), n=1, cutoff=0.6)
+        matches = difflib.get_close_matches(sq_norm, NORMALIZED_MAPPING.keys(), n=1, cutoff=0.65)
         if matches:
             return NORMALIZED_MAPPING[matches[0]]
             
-    return sq_upper
+    return None
