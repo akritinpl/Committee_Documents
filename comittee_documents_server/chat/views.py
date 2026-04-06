@@ -8,7 +8,7 @@ from .models import Session, Message
 
 SESSION_LIMIT = 10
 HISTORY_LIMIT = 10  # Max number of prior messages passed to the LLM
-TITLE_MAX_LENGTH = 60
+TITLE_MAX_LENGTH = 40
 
 
 def _enforce_session_limit(user):
