@@ -113,7 +113,7 @@ class RAGService:
         # Generate the Response
         try:
             response = self.llm_client.chat.completions.create(
-                model="google/gemini-2.5-flash-lite", 
+                model="openai/gpt-4o-mini", 
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.1
             )

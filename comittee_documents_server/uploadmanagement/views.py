@@ -12,7 +12,8 @@ from datetime import datetime
 from .DocumentSerializer import DocumentSerializer
 from documents.tasks import process_uploaded_document_task
 from documents.models import *
-
+from django.views.decorators.csrf import csrf_exempt
+from .tasks import pre_process_uploaded_document
 import requests
 import base64
 import json
@@ -292,4 +293,71 @@ def delete_document(request):
         {"message": "Deleted successfully"},
         status=status.HTTP_200_OK
     )
+
+# Note this is a backdoor, should not be made public after uploading all the documents as it might possess threats in prod.
+# This shall only be used for processing the PDF files and markdown from local machine
+@api_view(['POST'])
+@csrf_exempt
+def bulk_upload(request):
+    pdf_file = request.FILES.get("pdf")
+    markdown_file = request.FILES.get("markdown")
+
+    if not pdf_file or not markdown_file:
+        return Response(
+            {"error": "Both 'pdf' and 'markdown' files are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     
+    # Extract metadata from PDF
+    document_metadata_json = openrouter_metdata_extraction(pdf_file)
+
+    if document_metadata_json.startswith("API Error:") or document_metadata_json.startswith("Exception:"):
+        return Response(
+            {"error": f"Metadata extraction failed: {document_metadata_json}"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        cleaned_json_obj = document_metadata_json.replace("```json", "").replace("```", "").strip()
+        document_obj = json.loads(cleaned_json_obj)
+    except json.JSONDecodeError:
+        return Response(
+            {"error": f"AI returned invalid JSON: {document_metadata_json}"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    document_title = document_obj['title']
+    meeting_date_str = document_obj["meeting_date"]
+    members_present = document_obj['members']
+    temp_meeting_date = datetime.strptime(meeting_date_str, "%B %d, %Y").date()
+
+    # Save PDF file
+    ext = os.path.splitext(pdf_file.name)[1] or ".pdf"
+    safe_name = f"{uuid.uuid4().hex}{ext}"
+    relative_path = os.path.join(UPLOAD_SUBDIR, safe_name)
+    path = default_storage.save(relative_path, pdf_file)
+    url = request.build_absolute_uri(settings.MEDIA_URL + path)
+
+    user = CustomUser.objects.filter(email="bistpr01@gettysburg.edu").first()    
+
+    doc_obj = Document.objects.create(
+        file_url=url,
+        filename=document_title,
+        uploaded_by=user,
+        meeting_date=temp_meeting_date,
+        present_members=members_present
+    )
+
+    # Read markdown content
+    markdown_content = markdown_file.read().decode('utf-8')
+    document_id = doc_obj.document_id
+    
+    # Trigger background processing
+    pre_process_uploaded_document.delay(document_id, markdown_content)
+
+    return Response(
+        {
+            "message": f"{document_title} successfully uploaded and processing started!"
+        },
+        status=status.HTTP_201_CREATED,
+    )

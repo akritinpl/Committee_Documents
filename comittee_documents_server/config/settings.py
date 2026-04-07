@@ -170,6 +170,7 @@ CELERY_TASK_ACKS_LATE = True
 
 CELERY_TASK_ROUTES = {
     'documents.tasks.process_uploaded_document_task': {'queue': 'pdf_queue'},
+    'uploadmanagement.tasks.pre_process_uploaded_document': {'queue': 'pdf_queue'},
     
     'usermanagement.tasks.EmailService.invoke_php_otp_service': {'queue': 'email_queue'},
     'usermanagement.tasks.EmailService.invoke_php_upload_success': {'queue': 'email_queue'},
