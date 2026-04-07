@@ -1,4 +1,5 @@
 import os
+import re
 import numpy as np
 from openai import OpenAI
 from documents.models import Chunk
@@ -100,7 +101,10 @@ class RAGService:
         You are an expert academic assistant analyzing university committee minutes.
         Answer the user's question using ONLY the provided context. 
         
-        CRITICAL INSTRUCTION: When you state a fact from the context, you MUST cite the source using its bracketed number, like this: [1] or [2]. 
+        CRITICAL INSTRUCTIONS: 
+        1. CITATIONS: When you state a fact from the context, you MUST cite the source using its bracketed number, like this: [1] or [2].
+        2. TEMPORAL CONTEXT: When encountering relative time phrases in the text (like "next year", "last month", "currently", or "recently"), you MUST contextualize them using the 'Date' provided for that specific source. For example, if a document from April 2016 mentions "next year", you should phrase your answer as "the following year (2017)" or "the following year (relative to April 2016)".
+        
         Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents. Also, include in which document the question answer was present"
 
         Context:
@@ -119,9 +123,17 @@ class RAGService:
             )
             answer = response.choices[0].message.content
 
+            bracket_contents = re.findall(r'\[(.*?)\]', answer)
+            cited_ids = set()
+            for content in bracket_contents:
+                nums = re.findall(r'\d+', content)
+                cited_ids.update(nums)
+
+            used_sources = [s for s in sources if str(s["id"]) in cited_ids]
+
             return {
                 "answer": answer,
-                "sources": sources
+                "sources": used_sources
             }
         except Exception as e:
             raise Exception(f"LLM Generation failed: {e}")
