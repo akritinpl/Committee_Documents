@@ -1,15 +1,15 @@
 import os
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import List, Optional
 from llama_index.llms.openai_like import OpenAILike
 from llama_index.core.program import LLMTextCompletionProgram
 from documents.services.fuzzy_matcher import match_subject
 
 # Define the structure we want the LLM to extract
 class QueryFilters(BaseModel):
-    subject: Optional[str] = Field(
-        default=None, 
-        description="The department name or subject code (e.g., 'Mathematics', 'MATH', 'Computer Science', 'CS'). Extract exactly as mentioned."
+    subjects: Optional[List[str]] = Field(
+        default_factory=list, 
+        description="A list of department names or subject codes (e.g., ['Mathematics', 'Computer Science']). Extract exactly as mentioned."
     )
     course_number: Optional[int] = Field(default=None, description="The 3-digit course number, e.g., 103, 111.")
     start_year: Optional[int] = Field(default=None, description="The starting year if the user specifies a date range or 'after' a certain year (e.g., 2005).")
@@ -32,7 +32,7 @@ class QueryParserService:
         Your task is to extract subjects, course codes, and date constraints from the User Query.
 
         ### SUBJECT & COURSE RULES:
-        1. SUBJECT: Extract the department name or subject abbreviation exactly as the user typed it (e.g., "Mathematics", "Computer Science", "MATH", "CIMS").
+        1. SUBJECTS: Extract a LIST of department names or subject abbreviations exactly as the user typed them (e.g., ["Mathematics", "Computer Science", "MATH"]). If none are mentioned, return an empty list.
         2. COURSE NUMBER: Must be a 3-digit number (e.g., 251, 101, 440).
         3. EXCLUSIONS (CRITICAL): 
            - IGNORE administrative codes like "DOC 59" or "ACK 54". 
@@ -58,8 +58,14 @@ class QueryParserService:
         try:
             filters = program(query_str=user_query)
 
-            if filters.subject:
-                filters.subject = match_subject(filters.subject)
+            valid_subjects = []
+            if filters.subjects:
+                for subj in filters.subjects:
+                    matched = match_subject(subj)
+                    if matched and matched not in valid_subjects:
+                        valid_subjects.append(matched)
+            
+            filters.subjects = valid_subjects
                 
             return filters
         except Exception as e:
