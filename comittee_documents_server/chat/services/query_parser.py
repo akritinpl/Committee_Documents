@@ -6,12 +6,19 @@ from llama_index.core.program import LLMTextCompletionProgram
 from documents.services.fuzzy_matcher import match_subject
 
 # Define the structure we want the LLM to extract
+class CourseFilter(BaseModel):
+    subject: str = Field(description="The department name or subject code (e.g., 'Mathematics', 'MATH').")
+    number: int = Field(description="The 3-digit course number, e.g., 103.")
+
 class QueryFilters(BaseModel):
-    subjects: Optional[List[str]] = Field(
+    specific_courses: List[CourseFilter] = Field(
         default_factory=list, 
-        description="A list of department names or subject codes (e.g., ['Mathematics', 'Computer Science']). Extract exactly as mentioned."
+        description="List of specific courses mentioned. Each MUST have both a subject and a 3-digit number (e.g., ECON 103)."
     )
-    course_number: Optional[int] = Field(default=None, description="The 3-digit course number, e.g., 103, 111.")
+    general_subjects: List[str] = Field(
+        default_factory=list, 
+        description="List of general departments or subjects mentioned WITHOUT a specific course number (e.g., 'The Mathematics Department')."
+    )
     start_year: Optional[int] = Field(default=None, description="The starting year if the user specifies a date range or 'after' a certain year (e.g., 2005).")
     end_year: Optional[int] = Field(default=None, description="The ending year if the user specifies a date range or 'before' a certain year (e.g., 2010).")
 
@@ -29,21 +36,21 @@ class QueryParserService:
         
         prompt_template_str = """
         You are an AI assistant helping to search university committee minutes.
-        Your task is to extract subjects, course codes, and date constraints from the User Query.
+        Your task is to extract specific courses, general subjects, and date constraints from the User Query.
 
-        ### SUBJECT & COURSE RULES:
-        1. SUBJECTS: Extract a LIST of department names or subject abbreviations exactly as the user typed them (e.g., ["Mathematics", "Computer Science", "MATH"]). If none are mentioned, return an empty list.
-        2. COURSE NUMBER: Must be a 3-digit number (e.g., 251, 101, 440).
+        ### EXTRACTION RULES:
+        1. SPECIFIC COURSES: If the user mentions a subject AND a 3-digit number (e.g., "ECON 103 and MATH 111"), extract them into the `specific_courses` list. Link the correct subject to the correct number.
+        2. GENERAL SUBJECTS: If the user mentions a subject but NO course number (e.g., "Changes to the Biology program"), extract the exact string into the `general_subjects` list.
         3. EXCLUSIONS (CRITICAL): 
-           - IGNORE administrative codes like "DOC 59" or "ACK 54". 
-           - If the number is 2-digits, it is NOT a course.
+           - IGNORE administrative codes like "DOC 59". 
+           - If a number is 2-digits, it is NOT a course.
            - IGNORE years (e.g., 2016) when looking for a course number.
 
         ### DATE RULES:
         - Specific year (e.g., "in 2008"): set start_year=2008 AND end_year=2008.
         - Range (e.g., "between 2005 and 2010"): set start_year=2005, end_year=2010.
-        - "After/Since" (e.g., "after 2015"): set start_year=2015, leave end_year null.
-        - "Before" (e.g., "before 2000"): set end_year=2000, leave start_year null.
+        - "After/Since": set start_year, leave end_year null.
+        - "Before": set end_year, leave start_year null.
 
         User Query: "{query_str}"
         """
@@ -58,14 +65,20 @@ class QueryParserService:
         try:
             filters = program(query_str=user_query)
 
-            valid_subjects = []
-            if filters.subjects:
-                for subj in filters.subjects:
-                    matched = match_subject(subj)
-                    if matched and matched not in valid_subjects:
-                        valid_subjects.append(matched)
-            
-            filters.subjects = valid_subjects
+            valid_courses = []
+            for course in filters.specific_courses:
+                matched_subj = match_subject(course.subject)
+                if matched_subj:
+                    course.subject = matched_subj
+                    valid_courses.append(course)
+            filters.specific_courses = valid_courses
+
+            valid_general = []
+            for subj in filters.general_subjects:
+                matched_subj = match_subject(subj)
+                if matched_subj and matched_subj not in valid_general:
+                    valid_general.append(matched_subj)
+            filters.general_subjects = valid_general
                 
             return filters
         except Exception as e:
