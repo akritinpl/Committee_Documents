@@ -17,10 +17,10 @@ class RAGService:
             api_key=os.environ.get("OPENROUTER_API_KEY"),
         )
 
-    def retrieve_relevant_chunks(self, user_query: str, top_k: int = 5):
+    def retrieve_relevant_chunks(self, user_query: str, top_k: int = 10):
         # "Self-Querying"
         filters = self.query_parser.extract_filters(user_query)
-        print(f"\n[DEBUG] Extracted Filters: Subject={filters.subject}, Number={filters.course_number}, StartYear={filters.start_year}, EndYear={filters.end_year}")
+        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartYear={filters.start_year}, EndYear={filters.end_year}")
 
         query_vector = self.embedding_service.text_embeddings_query(user_query)
         if len(query_vector) == 0:
@@ -35,17 +35,20 @@ class RAGService:
         qs = Chunk.objects.all().select_related('document').prefetch_related('mentioned_courses')
 
         # Apply Database Filters
-        if filters.subject:
-            if filters.course_number:
-                qs = qs.filter(
-                    mentioned_courses__subject=filters.subject, 
-                    mentioned_courses__number=filters.course_number
+        if filters.specific_courses or filters.general_subjects:
+            subject_q = Q()
+            
+            for course in filters.specific_courses:
+                subject_q |= Q(
+                    mentioned_courses__subject=course.subject, 
+                    mentioned_courses__number=course.number
                 )
-            else:
-                qs = qs.filter(
-                    Q(mentioned_courses__subject=filters.subject) | 
-                    Q(mentioned_subjects__contains=[filters.subject])
-                )
+                
+            for subj in filters.general_subjects:
+                subject_q |= Q(mentioned_courses__subject=subj) | Q(mentioned_subjects__contains=[subj])
+            
+            qs = qs.filter(subject_q)
+
         if filters.start_year:
             qs = qs.filter(document__meeting_date__year__gte=filters.start_year)
         if filters.end_year:
