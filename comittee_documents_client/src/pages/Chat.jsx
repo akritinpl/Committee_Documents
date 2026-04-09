@@ -1,10 +1,14 @@
 import React, { useState, useRef, useEffect } from "react";
-import SidebarLayout from "../components/SidebarLayout";
+import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
 
+
+
 export default function Chat() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const { token } = useAuth();
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState("");
@@ -151,11 +155,29 @@ export default function Chat() {
     }
   };
 
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-3xl py-10">
+        <div className="rounded-3xl border border-silver bg-white p-10 text-center shadow-sm">
+          <h1 className="text-2xl font-heading font-bold text-navy mb-3">Chat</h1>
+          <p className="text-sm text-grey mb-6">
+            Please log in to use the APPC ChatBot and ask questions about committee documents.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className={"px-5 py-3 bg-G_orange hover:bg-orange-600 text-white rounded-lg font-semibold transition"}
+          >
+            Login to Chat
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <SidebarLayout
-      title="Chat"
-      subtitle="Ask questions about committee documents using the APPC ChatBot."
-    >
+    <>
       <div className="w-full flex-1 h-[calc(100vh-7rem)] max-h-[900px] flex gap-4">
 
         {/* Sessions Sidebar */}
@@ -163,17 +185,12 @@ export default function Chat() {
         <aside className="w-64 shrink-0 flex flex-col">
           <div className="px-1 pt-[17px] pb-3 flex items-center justify-between">
             <span className="text-xs font-semibold text-grey uppercase tracking-wider">Previous chats</span>
-            <div className="relative group/newchat">
-              <button
-                onClick={handleNewChat}
-                className="w-6 h-6 flex items-center justify-center rounded-md text-grey hover:text-navy hover:bg-white transition-colors text-lg leading-none"
-              >
-                +
-              </button>
-              <span className="pointer-events-none absolute right-0 top-full mt-1 px-2 py-1 text-xs bg-navy text-white rounded whitespace-nowrap opacity-0 group-hover/newchat:opacity-100 transition-opacity">
-                New chat
-              </span>
-            </div>
+            <button
+              onClick={handleNewChat}
+              className="px-3 py-1 text-xs font-semibold rounded-lg border border-G_orange text-G_orange bg-white hover:bg-orange-200 hover:text-orange-400 transition-colors"
+            >
+              New chat
+            </button>
           </div>
           <ul className="flex-1 overflow-y-auto space-y-0.5">
             {sessions.map((s) => {
@@ -194,7 +211,7 @@ export default function Chat() {
                     />
                   ) : (
                     <div className={`flex items-center gap-2 rounded-lg px-2 py-2 transition-colors overflow-hidden ${
-                      isActive ? "bg-white shadow-sm border-l-2 border-orange-500" : "hover:bg-white border-l-2 border-transparent"
+                      isActive ? "bg-white shadow-sm border-l-2 border-G_orange" : "hover:bg-white border-l-2 border-transparent"
                     }`}>
                       <button
                         onClick={() => handleSelectSession(s.session_id)}
@@ -253,7 +270,7 @@ export default function Chat() {
                       }`}
                   >
                     {/* Render Markdown Content */}
-                    <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-a:text-orange-500">
+                    <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-a:text-G_orange">
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
 
@@ -270,7 +287,7 @@ export default function Chat() {
                               href={source.file_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center px-2 py-1 rounded bg-orange-50 text-orange-600 border border-orange-100 hover:bg-orange-100 hover:border-orange-200 text-xs font-medium transition-colors"
+                              className="inline-flex items-center px-2 py-1 rounded bg-orange-50 text-G_orange border border-orange-100 hover:bg-orange-100 hover:border-orange-200 text-xs font-medium transition-colors"
                               title={`Meeting Date: ${source.meeting_date}`}
                             >
                               [{source.id}] {source.filename}
@@ -320,7 +337,7 @@ export default function Chat() {
             <button
               type="submit"
               disabled={isLoading || !inputValue.trim()}
-              className="px-6 py-3 bg-orange-500 hover:bg-orange-600 active:scale-[0.98] text-white rounded-lg font-medium text-sm transition-all shadow-sm shadow-orange-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-3 bg-G_orange hover:bg-orange-600 active:scale-[0.98] text-white rounded-lg font-medium text-sm transition-all shadow-sm shadow-orange-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Send</span>
               <svg
@@ -365,6 +382,6 @@ export default function Chat() {
           </div>
         </div>
       )}
-    </SidebarLayout>
+    </>
   );
 }

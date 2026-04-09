@@ -142,7 +142,10 @@ const api = {
   },
 
   checkOnCampus: async() => {
-    const res = await fetch('/authentication/v1/checkip/');
+    const res = await fetch(`${BASE_URL}/checkip/`, {
+      method: "GET",
+      credentials: 'include'
+    });
     if (!res.ok) throw new Error('Request failed');
     const data = await res.json();
     return data.on_campus;

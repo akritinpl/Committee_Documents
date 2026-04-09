@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import * as cls from "../styles/classes";
 
@@ -10,8 +10,6 @@ function SidebarLayout({ children, title, subtitle }) {
       isActive ? "bg-navy text-white" : "text-cornflower hover:bg-navy hover:text-white"
     }`;
 
-  if (!user) return null;
-
   return (
     <div className="min-h-screen bg-alabaster flex">
       <aside className="fixed left-0 top-0 bottom-0 w-60 bg-sapphire text-white flex flex-col shrink-0">
@@ -21,10 +19,13 @@ function SidebarLayout({ children, title, subtitle }) {
             <span className="text-sm text-cornflower">Gettysburg College</span>
           </div>
           <div className="mt-4 text-xs text-cornflower">
-            Welcome{" "}
-            <span className="font-bold text-white">
-              {user.first_name} {user.last_name}
-            </span>
+            {user ? (
+              <>
+                Welcome <span className="font-bold text-white">{user.first_name} {user.last_name}</span>
+              </>
+            ) : (
+              <>Browse as a guest on campus</>
+            )}
           </div>
         </div>
 
@@ -32,14 +33,16 @@ function SidebarLayout({ children, title, subtitle }) {
         <nav className="flex-1 px-3 py-5 space-y-1">
           <NavLink to="/chat" className={navClass}>Chat</NavLink>
           <NavLink to="/search" className={navClass}>Search</NavLink>
-          {isStaff  &&
-            <NavLink to="/upload" className={navClass}>Upload</NavLink>
-          }
+          {isStaff && <NavLink to="/upload" className={navClass}>Upload</NavLink>}
         </nav>
 
-        {/* Logout */}
+        {/* Auth action */}
         <div className="px-4 py-4 border-t border-navy">
-          <button className={cls.btnPrimary} onClick={logout}>Logout</button>
+          {user ? (
+            <button className={cls.btnPrimary} onClick={logout}>Logout</button>
+          ) : (
+            <NavLink to="/login" className={cls.btnPrimary}>Login</NavLink>
+          )}
         </div>
 
       </aside>
