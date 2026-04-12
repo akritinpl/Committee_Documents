@@ -63,11 +63,43 @@ class RAGService:
 
         return results
     
-    def generate_answer(self, user_query: str):
-        """Retrieves chunks and generates an LLM answer with strict citations."""
-        
-        # Retrieve the top chunks
-        chunks = self.retrieve_relevant_chunks(user_query, top_k=5)
+    def _contextualize_query(self, user_query: str, chat_history: list) -> str:
+        """Rewrite a follow-up query into a standalone search query using conversation history."""
+        try:
+            response = self.llm_client.chat.completions.create(
+                model="google/gemini-2.5-flash-lite",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "Given the conversation history and a follow-up question, "
+                            "rewrite the follow-up into a standalone search query that includes "
+                            "all necessary context from the history. "
+                            "If the question is already self-contained, return it as-is. "
+                            "Return only the rewritten query, nothing else."
+                        )
+                    },
+                    *chat_history,
+                    {"role": "user", "content": user_query}
+                ],
+                temperature=0.0,
+                max_tokens=100,
+            )
+            return response.choices[0].message.content.strip()
+        except Exception:
+            return user_query
+
+    def generate_answer(self, user_query: str, chat_history: list = None):
+        """Retrieves chunks and generates an LLM answer with strict citations.
+
+        chat_history: list of {"role": "user"|"assistant", "content": str} from prior turns.
+        """
+
+        # Contextualize the query if there is prior conversation history
+        retrieval_query = self._contextualize_query(user_query, chat_history) if chat_history else user_query
+
+        # Retrieve the top chunks using the contextualized query
+        chunks = self.retrieve_relevant_chunks(retrieval_query, top_k=5)
 
         if not chunks:
             return {
@@ -78,17 +110,17 @@ class RAGService:
         # Format Context and Tracking Sources
         context_texts = []
         sources = []
-        
+
         for idx, chunk in enumerate(chunks):
             source_id = idx + 1
-            
+
             context_texts.append(
                 f"Source [{source_id}]:\n"
                 f"Document: {chunk.document.filename}\n"
                 f"Date: {chunk.document.meeting_date}\n"
                 f"Text: {chunk.text}"
             )
-            
+
             sources.append({
                 "id": source_id,
                 "document_id": str(chunk.document.document_id),
@@ -111,17 +143,19 @@ class RAGService:
         Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents. Also, include in which document the question answer was present"
 
         Context:
-        {context_block}
+        {context_block}"""
 
-        User Question:
-        {user_query}
-        """
+        # Build messages: system prompt + prior conversation turns + current query
+        messages = [{"role": "system", "content": prompt}]
+        if chat_history:
+            messages.extend(chat_history)
+        messages.append({"role": "user", "content": user_query})
 
         # Generate the Response
         try:
             response = self.llm_client.chat.completions.create(
-                model="google/gemini-2.5-flash-lite", 
-                messages=[{"role": "user", "content": prompt}],
+                model="google/gemini-2.5-flash-lite",
+                messages=messages,
                 temperature=0.1
             )
             answer = response.choices[0].message.content
@@ -141,6 +175,38 @@ class RAGService:
         except Exception as e:
             raise Exception(f"LLM Generation failed: {e}")
     
+
+    def generate_title(self, user_query: str) -> str:
+        """Generate a short descriptive title from the user's first message."""
+        try:
+            response = self.llm_client.chat.completions.create(
+                model="google/gemini-2.5-flash-lite",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "Generate a concise 4-6 word title summarizing the user's question. "
+                            "The title must be complete and make sense on its own. "
+                            "Return ONLY the title — no punctuation, quotes, or explanation. "
+                            "If the input is gibberish or too vague to summarize, reply with exactly: FALLBACK"
+                        )
+                    },
+                    {"role": "user", "content": user_query}
+                ],
+                temperature=0.3,
+                max_tokens=40,
+            )
+            title = response.choices[0].message.content.strip()
+            if not title or title == "FALLBACK" or len(title) < 3:
+                return self._word_truncate(user_query, 60)
+            return title
+        except Exception:
+            return self._word_truncate(user_query, 60)
+
+    def _word_truncate(self, text: str, max_len: int) -> str:
+        if len(text) <= max_len:
+            return text
+        return text[:max_len].rsplit(' ', 1)[0].rstrip('.,;:?!')
 
     def _normalize_embeddings(self,text_embeddings):
         norm = np.linalg.norm(text_embeddings)
