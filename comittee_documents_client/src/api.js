@@ -1,5 +1,7 @@
 const BASE_URL = 'http://localhost:8000/authentication/v1';
 const UPLOAD_URL = 'http://localhost:8000/upload/v1';
+const CHAT_URL = 'http://localhost:8000/chat';
+const SEARCH_URL = 'http://localhost:8000/search/v1';
 
 async function handleResponse(response) {
   const data = await response.json();
@@ -77,7 +79,6 @@ const api = {
   },
 
   searchDocs: async (params) => {
-    const SEARCH_URL = 'http://localhost:8000/search/v1';
     const response = await fetch(`${SEARCH_URL}/search?${params}`, {
       method: 'GET',
       credentials: 'include',
@@ -85,14 +86,56 @@ const api = {
     return handleResponse(response);
   },
 
-  sendChatQuery: async (body, token) => {
-    const response = await fetch(`http://localhost:8000/chat/query/`, {
+  sendChatQuery: async (body, token, signal) => {
+    const response = await fetch(`${CHAT_URL}/query/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       body: JSON.stringify(body),
+      credentials: 'include',
+      signal,
+    });
+    return handleResponse(response);
+  },
+
+  getSessions: async (token) => {
+    const response = await fetch(`${CHAT_URL}/sessions/`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include'
+    });
+    return handleResponse(response);
+  },
+
+  deleteSession: async (sessionId, token) => {
+    const response = await fetch(`${CHAT_URL}/session/${sessionId}/delete/`, {
+      method: 'DELETE',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include'
+    });
+    if (response.status === 204) return { data: null };
+    return handleResponse(response);
+  },
+
+  getSessionMessages: async (sessionId, token) => {
+    const response = await fetch(`${CHAT_URL}/session/${sessionId}/messages/`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include'
+    });
+    return handleResponse(response);
+  },
+
+  renameSession: async (sessionId, title, token) => {
+    const response = await fetch(`${CHAT_URL}/session/${sessionId}/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ title }),
       credentials: 'include'
     });
     return handleResponse(response);
