@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
-import api from "../api"; // Uses your teammate's API wrapper
+import api from "../api";
 import { useAuth } from "../context/AuthContext";
 
 export default function Chat() {
