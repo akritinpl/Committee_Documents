@@ -374,7 +374,7 @@ export default function Chat() {
               </button>
               <button
                 onClick={handleDeleteSession}
-                className="px-4 py-2 text-sm rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors"
+                className="px-4 py-2 text-sm rounded-lg bg-G_orange hover:bg-red-600 text-white transition-colors"
               >
                 Delete
               </button>
