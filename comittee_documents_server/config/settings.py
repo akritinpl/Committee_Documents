@@ -54,7 +54,6 @@ INSTALLED_APPS = [
     'pgvector.django',
     "rest_framework",
     "corsheaders",
-    "testapi1",
     "usermanagement",
     "documents",
     "uploadmanagement",
