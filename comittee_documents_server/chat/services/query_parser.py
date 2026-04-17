@@ -21,6 +21,10 @@ class QueryFilters(BaseModel):
     )
     start_year: Optional[int] = Field(default=None, description="The starting year if the user specifies a date range or 'after' a certain year (e.g., 2005).")
     end_year: Optional[int] = Field(default=None, description="The ending year if the user specifies a date range or 'before' a certain year (e.g., 2010).")
+    is_broad_query: bool = Field(
+        default=False, 
+        description="Set to True if the query asks for a summary, trends, or lists 'all' items over a broad category or time period (e.g., 'Summarize 2015', 'List all decisions', 'throughout the years')."
+    )
 
 class QueryParserService:
     def __init__(self):
@@ -36,7 +40,7 @@ class QueryParserService:
         
         prompt_template_str = """
         You are an AI assistant helping to search university committee minutes.
-        Your task is to extract specific courses, general subjects, and date constraints from the User Query.
+        Your task is to extract specific courses, general subjects, date constraints, and query intent from the User Query.
 
         ### EXTRACTION RULES:
         1. SPECIFIC COURSES: If the user mentions a subject AND a 3-digit number (e.g., "ECON 103 and MATH 111"), extract them into the `specific_courses` list. Link the correct subject to the correct number.
@@ -45,6 +49,7 @@ class QueryParserService:
            - IGNORE administrative codes like "DOC 59". 
            - If a number is 2-digits, it is NOT a course.
            - IGNORE years (e.g., 2016) when looking for a course number.
+        4. BROAD QUERIES: If the user asks to "summarize", find "trends", or asks for "all" of something (e.g., "Summarize all documents in 2015", "What are all the decisions"), set `is_broad_query` to true.
 
         ### DATE RULES:
         - Specific year (e.g., "in 2008"): set start_year=2008 AND end_year=2008.

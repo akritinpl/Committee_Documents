@@ -17,10 +17,10 @@ class RAGService:
             api_key=os.environ.get("OPENROUTER_API_KEY"),
         )
 
-    def retrieve_relevant_chunks(self, user_query: str, top_k: int = 10):
+    def retrieve_relevant_chunks(self, user_query: str):
         # "Self-Querying"
         filters = self.query_parser.extract_filters(user_query)
-        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartYear={filters.start_year}, EndYear={filters.end_year}")
+        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartYear={filters.start_year}, EndYear={filters.end_year}, BroadQuery={filters.is_broad_query}")
 
         query_vector = self.embedding_service.text_embeddings_query(user_query)
         if len(query_vector) == 0:
@@ -56,10 +56,13 @@ class RAGService:
 
         qs = qs.distinct()
 
+        dynamic_top_k = 40 if filters.is_broad_query else 5
+        distance_threshold = 0.85 if filters.is_broad_query else 0.70
+
         # Vector Search
         results = qs.alias(
             distance=CosineDistance('embedding', normalized_query_vector_list)
-        ).filter(distance__lte=0.7).order_by('distance')[:top_k]
+        ).filter(distance__lte=distance_threshold).order_by('distance')[:dynamic_top_k]
 
         return results
     
@@ -99,7 +102,9 @@ class RAGService:
         retrieval_query = self._contextualize_query(user_query, chat_history) if chat_history else user_query
 
         # Retrieve the top chunks using the contextualized query
-        chunks = self.retrieve_relevant_chunks(retrieval_query, top_k=5)
+        chunks = self.retrieve_relevant_chunks(retrieval_query)
+
+        print(f"\n[DEBUG] LLM was given {len(chunks)} chunks to read.")
 
         if not chunks:
             return {
@@ -138,12 +143,17 @@ class RAGService:
         
         CRITICAL INSTRUCTIONS: 
         1. CITATIONS: When you state a fact from the context, you MUST cite the source using its bracketed number, like this: [1] or [2].
-        2. TEMPORAL CONTEXT: When encountering relative time phrases in the text (like "next year", "last month", "currently", or "recently"), you MUST contextualize them using the 'Date' provided for that specific source. For example, if a document from April 2016 mentions "next year", you should phrase your answer as "the following year (2017)" or "the following year (relative to April 2016)".
+        2. TEMPORAL CONTEXT: When encountering relative time phrases in the text (like "next year"), you MUST contextualize them using the 'Date' provided for that specific source.
+        3. SYNTHESIS & SUMMARIZATION: If the user asks for a summary, main trends, or overarching decisions, you ARE ALLOWED and ENCOURAGED to synthesize information across multiple sources to identify themes. You do not need to find an exact sentence stating the "trend"; deduce it logically from the provided text.
         
         Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents. Also, include in which document the question answer was present"
 
         Context:
-        {context_block}"""
+        {context_block}
+
+        User Question:
+        {user_query}
+        """
 
         # Build messages: system prompt + prior conversation turns + current query
         messages = [{"role": "system", "content": prompt}]
@@ -156,7 +166,7 @@ class RAGService:
             response = self.llm_client.chat.completions.create(
                 model="google/gemini-2.5-flash-lite",
                 messages=messages,
-                temperature=0.1
+                temperature=0.3
             )
             answer = response.choices[0].message.content
 
