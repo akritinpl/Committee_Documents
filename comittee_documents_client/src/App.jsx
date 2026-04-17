@@ -72,6 +72,7 @@ function App() {
           element={user ? <Navigate to="/chat" replace /> : <Signup />}
         />
 
+
         <Route path="/reset-password" element={<ResetPassword />} />
       </Routes>
     </BrowserRouter>

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser,EmailVerification
+from .models import CustomUser, EmailVerification, AdminInvitationToken
 
 
 class CustomUserAdmin(UserAdmin):
@@ -25,5 +25,10 @@ class CustomUserAdmin(UserAdmin):
     ordering = ("email",)
 
 
+class AdminInvitationTokenAdmin(admin.ModelAdmin):
+    change_list_template = "admin/usermanagement/admininvitationtoken/change_list.html"
+
+
 admin.site.register(CustomUser, CustomUserAdmin)
 admin.site.register(EmailVerification)
+admin.site.register(AdminInvitationToken, AdminInvitationTokenAdmin)

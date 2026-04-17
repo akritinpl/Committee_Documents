@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import * as cls from "../styles/classes"
@@ -17,6 +17,9 @@ const otpStyles = `
 
 
 function Signup() {
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get('token');
+
   // step: request-otp | verify-otp | details
   const [step, setStep] = useState('request-otp');
   const [loading, setLoading] = useState(false);
@@ -155,11 +158,13 @@ function Signup() {
     setApiError('');
     setLoading(true);
     try {
-      await api.post('/signup', {
+      const endpoint = inviteToken ? '/admin-signup' : '/signup';
+      await api.post(endpoint, {
         email: signupEmail,
         password: details.password,
         first_name: details.firstName,
         last_name: details.lastName,
+        ...(inviteToken && { token: inviteToken }),
       });
       const loginRes = await api.post('/login', {
         email: signupEmail,
