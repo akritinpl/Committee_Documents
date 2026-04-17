@@ -70,7 +70,7 @@ class RAGService:
         """Rewrite a follow-up query into a standalone search query using conversation history."""
         try:
             response = self.llm_client.chat.completions.create(
-                model="google/gemini-2.5-flash-lite",
+                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
                 messages=[
                     {
                         "role": "system",
@@ -164,7 +164,7 @@ class RAGService:
         # Generate the Response
         try:
             response = self.llm_client.chat.completions.create(
-                model="google/gemini-2.5-flash-lite",
+                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
                 messages=messages,
                 temperature=0.3
             )
@@ -190,7 +190,7 @@ class RAGService:
         """Generate a short descriptive title from the user's first message."""
         try:
             response = self.llm_client.chat.completions.create(
-                model="google/gemini-2.5-flash-lite",
+                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
                 messages=[
                     {
                         "role": "system",

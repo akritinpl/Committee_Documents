@@ -169,7 +169,7 @@ class DocumentIngestionService:
 
         try:
             response = self.llm_client.chat.completions.create(
-                model="google/gemini-2.5-flash-lite",
+                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
                 messages=[{"role": "user", "content": prompt}],
                 extra_body={"reasoning": {"enabled": True}}
             )
