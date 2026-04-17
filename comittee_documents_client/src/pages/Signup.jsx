@@ -158,8 +158,7 @@ function Signup() {
     setApiError('');
     setLoading(true);
     try {
-      const endpoint = inviteToken ? '/admin-signup' : '/signup';
-      await api.post(endpoint, {
+      await api.post('/signup', {
         email: signupEmail,
         password: details.password,
         first_name: details.firstName,

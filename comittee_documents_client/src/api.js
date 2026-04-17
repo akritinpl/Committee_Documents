@@ -142,7 +142,7 @@ const api = {
   },
 
   checkOnCampus: async() => {
-    const res = await fetch(`${BASE_URL}/checkip`, {
+    const res = await fetch(`${BASE_URL}/checkip/`, {
       method: "GET",
       credentials: 'include'
     });

@@ -124,19 +124,18 @@ def verify_otp(request):
 
 @api_view(['POST'])
 def signup(request):
-    """Step 3: User creates account with verified email."""
+    """Step 3: User creates account with verified email. Accepts optional invite token for admin signup."""
     email = request.data.get('email')
     password = request.data.get('password')
     first_name = request.data.get('first_name')
     last_name = request.data.get('last_name')
+    invite_token_str = request.data.get('token')
 
-    
     if not all([email, password, first_name, last_name]):
         return Response(
             {'error': 'email, password, first_name, and last_name are required'},
             status=status.HTTP_400_BAD_REQUEST
         )
-    
 
     is_valid = is_valid_email(email)
     if not is_valid:
@@ -145,6 +144,20 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    invitation = None
+    if invite_token_str:
+        try:
+            invitation = AdminInvitationToken.objects.get(token=invite_token_str)
+        except AdminInvitationToken.DoesNotExist:
+            return Response(
+                {'error': 'Invalid or expired invitation link'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not invitation.is_valid():
+            return Response(
+                {'error': 'Invitation link has expired'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
     try:
         verification = EmailVerification.objects.get(email=email, verified=True)
@@ -153,25 +166,24 @@ def signup(request):
             {'error': 'Email not verified. Please verify your email first.'},
             status=status.HTTP_403_FORBIDDEN
         )
-    
-   
+
     if CustomUser.objects.filter(email=email).exists():
         return Response(
             {'error': 'Email already exists'},
             status=status.HTTP_400_BAD_REQUEST
         )
-    
 
     try:
         user = CustomUser.objects.create_user(
             email=email,
             password=password,
             first_name=first_name,
-            last_name=last_name
+            last_name=last_name,
+            is_staff=bool(invitation),
         )
 
         verification.delete()
-        
+
         return Response(
             {
                 'message': 'User created successfully',
@@ -400,59 +412,6 @@ def resend_otp(request):
         {'message': 'OTP resent to your email'},
         status=status.HTTP_200_OK
     )
-
-@api_view(['POST'])
-def admin_signup(request):
-    """Sign up as an admin using a valid AdminInvitationToken."""
-    token_str = request.data.get('token')
-    email = request.data.get('email')
-    password = request.data.get('password')
-    first_name = request.data.get('first_name')
-    last_name = request.data.get('last_name')
-
-    if not all([token_str, email, password, first_name, last_name]):
-        return Response(
-            {'error': 'token, email, password, first_name, and last_name are required'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-    try:
-        invitation = AdminInvitationToken.objects.get(token=token_str)
-    except AdminInvitationToken.DoesNotExist:
-        return Response(
-            {'error': 'Invalid or expired invitation link'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-    if not invitation.is_valid():
-        return Response(
-            {'error': 'Invitation link has expired'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-    if CustomUser.objects.filter(email=email).exists():
-        return Response(
-            {'error': 'Email already registered'},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-    user = CustomUser.objects.create_user(
-        email=email,
-        password=password,
-        first_name=first_name,
-        last_name=last_name,
-        is_staff=True,
-    )
-
-    return Response(
-        {
-            'message': 'Admin account created successfully',
-            'user_id': str(user.user_id),
-            'email': user.email,
-        },
-        status=status.HTTP_201_CREATED
-    )
-
 
 # Admin invitation token management (staff only)
 

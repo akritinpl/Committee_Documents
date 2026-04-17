@@ -13,7 +13,6 @@ urlpatterns = [
     path('resend-otp', views.resend_otp, name='resend_otp'),
     path('api/token/refresh', refresh_view.CookieTokenRefreshView.as_view()),
     path('checkip', views.check_ip),
-    path('admin-signup', views.admin_signup, name='admin_signup'),
     path('admin/generate-token', views.generate_token, name='generate_token'),
     path('admin/delete-token', views.delete_token, name='delete_token'),
 ]
