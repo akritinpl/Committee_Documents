@@ -185,6 +185,7 @@ class DocumentIngestionService:
 
             final_courses = []
             for raw_course in raw_extractions.get("courses", []):
+                print(f"Raw extracted course: {raw_course}")
                 if "department" in raw_course and "number" in raw_course:
                     mapped_course = self._map_extracted_course(raw_course)
                     final_courses.append(mapped_course)

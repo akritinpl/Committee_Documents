@@ -52,3 +52,5 @@ def process_uploaded_document_task(self,document_id):
             doc.status = 'FAILED'
             doc.save()
         raise e
+
+
