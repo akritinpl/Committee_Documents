@@ -1,9 +1,10 @@
 import os
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Literal
 from llama_index.llms.openai_like import OpenAILike
 from llama_index.core.program import LLMTextCompletionProgram
 from documents.services.fuzzy_matcher import match_subject
+from datetime import date
 
 # Define the structure we want the LLM to extract
 class CourseFilter(BaseModel):
@@ -19,12 +20,18 @@ class QueryFilters(BaseModel):
         default_factory=list, 
         description="List of general departments or subjects mentioned WITHOUT a specific course number (e.g., 'The Mathematics Department')."
     )
-    start_year: Optional[int] = Field(default=None, description="The starting year if the user specifies a date range or 'after' a certain year (e.g., 2005).")
-    end_year: Optional[int] = Field(default=None, description="The ending year if the user specifies a date range or 'before' a certain year (e.g., 2010).")
+    specific_date: Optional[date] = Field(default=None, description="A specific date mentioned (e.g., 2025-11-11).")
+    start_date: Optional[date] = Field(default=None, description="The start of a date range.")
+    end_date: Optional[date] = Field(default=None, description="The end of a date range.")
     is_broad_query: bool = Field(
         default=False, 
         description="Set to True if the query asks for a summary, trends, or lists 'all' items over a broad category or time period (e.g., 'Summarize 2015', 'List all decisions', 'throughout the years')."
     )
+    metadata_intent: Optional[Literal["LATEST_MEETING", "EARLIEST_MEETING", "COUNT_MEETINGS", "MEMBER_ATTENDANCE", "COURSE_CATALOG"]] = Field(
+        default=None,
+        description="Set this ONLY if the user is asking about the database metadata directly."
+    )
+    target_person: Optional[str] = Field(default=None, description="The name of a person if asking about attendance.")
 
 class QueryParserService:
     def __init__(self):
@@ -52,10 +59,18 @@ class QueryParserService:
         4. BROAD QUERIES: If the user asks to "summarize", find "trends", or asks for "all" of something (e.g., "Summarize all documents in 2015", "What are all the decisions"), set `is_broad_query` to true.
 
         ### DATE RULES:
-        - Specific year (e.g., "in 2008"): set start_year=2008 AND end_year=2008.
-        - Range (e.g., "between 2005 and 2010"): set start_year=2005, end_year=2010.
-        - "After/Since": set start_year, leave end_year null.
-        - "Before": set end_year, leave start_year null.
+        1. SPECIFIC DATE: If a specific day is mentioned (e.g., "Nov 11, 2025" or "that day"), extract it into `specific_date`.
+        2. ACADEMIC YEAR: If the user mentions a range like "2024-2025", this is a school year. 
+           - Set `start_date` to July 1st of the first year (e.g., 2024-07-01).
+           - Set `end_date` to June 30th of the second year (e.g., 2025-06-30).
+        3. STANDARD RANGE: For "between 2010 and 2012", set `start_date` to 2010-01-01 and `end_date` to 2012-12-31.
+        4. ABSOLUTE YEARS: If only a year is mentioned (e.g., "in 2015"), set `start_date` to 2015-01-01 and `end_date` to 2015-12-31.
+
+        ### METADATA RULES:
+        1. If the user asks about the database contents directly (e.g., "Latest meeting", "How many meetings", "Is X present"), set the `metadata_intent`.
+        2. LATEST_MEETING: Questions like "When was the last meeting?"
+        3. MEMBER_ATTENDANCE: Questions like "Was Professor Smith at the meeting?" (also extract the name into `target_person`).
+        4. COURSE_CATALOG: Questions like "What courses are in the database?"
 
         User Query: "{query_str}"
         """

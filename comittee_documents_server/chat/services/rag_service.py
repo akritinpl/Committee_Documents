@@ -6,7 +6,7 @@ from documents.models import Chunk
 from pgvector.django import CosineDistance
 from documents.services.text_embeddings import TextEmbeddings
 from .query_parser import QueryParserService
-from django.db.models import Q
+from django.db.models import Q, Max, Min, Count # Update your imports
 
 class RAGService:
     def __init__(self):
@@ -20,7 +20,7 @@ class RAGService:
     def retrieve_relevant_chunks(self, user_query: str):
         # "Self-Querying"
         filters = self.query_parser.extract_filters(user_query)
-        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartYear={filters.start_year}, EndYear={filters.end_year}, BroadQuery={filters.is_broad_query}")
+        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartDate={filters.start_date}, EndDate={filters.end_date}, BroadQuery={filters.is_broad_query}")
 
         query_vector = self.embedding_service.text_embeddings_query(user_query)
         if len(query_vector) == 0:
@@ -49,10 +49,13 @@ class RAGService:
             
             qs = qs.filter(subject_q)
 
-        if filters.start_year:
-            qs = qs.filter(document__meeting_date__year__gte=filters.start_year)
-        if filters.end_year:
-            qs = qs.filter(document__meeting_date__year__lte=filters.end_year)
+        if filters.specific_date:
+            qs = qs.filter(document__meeting_date=filters.specific_date)
+        else:
+            if filters.start_date:
+                qs = qs.filter(document__meeting_date__gte=filters.start_date)
+            if filters.end_date:
+                qs = qs.filter(document__meeting_date__lte=filters.end_date)
 
         qs = qs.distinct()
 
@@ -80,6 +83,9 @@ class RAGService:
                             "all necessary context from the history. "
                             "If the question is already self-contained, return it as-is. "
                             "Return only the rewritten query, nothing else."
+                            "CRITICAL: If the previous assistant response mentioned a specific date, "
+                            "and the user refers to it (e.g., 'that day', 'then', 'those minutes'), "
+                            "you MUST include that specific date in your rewritten query."
                         )
                     },
                     *chat_history,
@@ -100,7 +106,17 @@ class RAGService:
 
         # Contextualize the query if there is prior conversation history
         retrieval_query = self._contextualize_query(user_query, chat_history) if chat_history else user_query
+        filters = self.query_parser.extract_filters(retrieval_query)
 
+        # Check for Hybrid Metadata Mode
+        if filters.metadata_intent:
+            metadata_answer = self._handle_metadata_query(filters)
+            if metadata_answer:
+                return {
+                    "answer": metadata_answer,
+                    "sources": []
+                }
+            
         # Retrieve the top chunks using the contextualized query
         chunks = self.retrieve_relevant_chunks(retrieval_query)
 
@@ -223,3 +239,34 @@ class RAGService:
         if norm == 0:
             return text_embeddings
         return text_embeddings / norm
+    
+    def _handle_metadata_query(self, filters):
+        """Executes direct Django ORM queries for metadata questions."""
+        from documents.models import Document, Course
+        
+        if filters.metadata_intent == "LATEST_MEETING":
+            latest = Document.objects.aggregate(Max('meeting_date'))['meeting_date__max']
+            return f"The latest meeting recorded in the database took place on {latest}."
+        
+        if filters.metadata_intent == "EARLIEST_MEETING":
+            earliest = Document.objects.aggregate(Min('meeting_date'))['meeting_date__min']
+            return f"The earliest meeting recorded in the database is from {earliest}."
+
+        if filters.metadata_intent == "COUNT_MEETINGS":
+            count = Document.objects.count()
+            return f"There are currently {count} meeting minutes stored in the database."
+
+        if filters.metadata_intent == "MEMBER_ATTENDANCE" and filters.target_person:
+            docs = Document.objects.filter(present_members__contains=[filters.target_person]).order_by('-meeting_date')
+            if docs.exists():
+                dates = [str(d.meeting_date) for d in docs[:5]]
+                return f"{filters.target_person} was present at {docs.count()} meetings, including: {', '.join(dates)}."
+            return f"I could not find any records of {filters.target_person} attending the meetings in the database."
+
+        if filters.metadata_intent == "COURSE_CATALOG":
+            courses = Course.objects.all()[:10]
+            count = Course.objects.count()
+            course_list = ", ".join([f"{c.subject} {c.number}" for c in courses])
+            return f"There are {count} courses in the database. Examples include: {course_list}."
+
+        return None
