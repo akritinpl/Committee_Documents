@@ -36,6 +36,7 @@ class EmailService:
         )
         
         if email_response.status_code != 201:
+            logger.error(f"OTP service failed: status={email_response.status_code} body={email_response.text}")
             raise Exception
         
         email_response_data = email_response.json()
