@@ -36,7 +36,7 @@ class QueryFilters(BaseModel):
 class QueryParserService:
     def __init__(self):
         self.llm = OpenAILike(
-            model="google/gemini-2.5-flash-lite", # Avoid OpenAI models, as they filter our prompt, indicating it as spam.
+            model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
             api_base="https://openrouter.ai/api/v1",
             api_key=os.environ.get("OPENROUTER_API_KEY"),
             is_chat_model=True,
