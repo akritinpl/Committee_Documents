@@ -6,6 +6,12 @@ import { useAuth } from "../context/AuthContext";
 
 
 
+function preprocessCitations(content) {
+  return content.replace(/\[(\d+(?:,\s*\d+)*)\]/g, (_, nums) =>
+    nums.split(/,\s*/).map(n => `[${n}](#cite-${n})`).join('')
+  );
+}
+
 export default function Chat() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -271,31 +277,39 @@ export default function Chat() {
                   >
                     {/* Render Markdown Content */}
                     <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-a:text-G_orange">
-                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      <ReactMarkdown
+                        components={{
+                          a: ({ href, children }) => {
+                            const citeMatch = href?.match(/^#cite-(\d+)$/);
+                            if (citeMatch) {
+                              const num = parseInt(citeMatch[1]);
+                              const source = msg.sources?.find(s => s.id === num);
+                              if (source) {
+                                return (
+                                  <span className="relative group inline-block">
+                                    <a
+                                      href={source.file_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-G_orange font-semibold text-xs align-super no-underline hover:text-orange-600"
+                                    >
+                                      [{num}]
+                                    </a>
+                                    <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 bg-gray-800 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none z-10 transition-opacity">
+                                      {source.filename}
+                                    </span>
+                                  </span>
+                                );
+                              }
+                              return <sup>[{num}]</sup>;
+                            }
+                            return <a href={href} target="_blank" rel="noopener noreferrer" className="text-G_orange hover:underline">{children}</a>;
+                          }
+                        }}
+                      >
+                        {preprocessCitations(msg.content)}
+                      </ReactMarkdown>
                     </div>
-
-                    {/* Source Chips for AI Messages */}
-                    {msg.sources && msg.sources.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-gray-100">
-                        <span className="text-xs font-semibold text-gray-400 mb-2 block uppercase tracking-wider">
-                          Sources
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {msg.sources.map((source) => (
-                            <a
-                              key={source.id}
-                              href={source.file_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center px-2 py-1 rounded bg-orange-50 text-G_orange border border-orange-100 hover:bg-orange-100 hover:border-orange-200 text-xs font-medium transition-colors"
-                              title={`Meeting Date: ${source.meeting_date}`}
-                            >
-                              [{source.id}] {source.filename}
-                            </a>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </div>
               ))
