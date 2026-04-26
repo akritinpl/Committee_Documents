@@ -2,6 +2,7 @@ from datetime import timedelta
 from django.utils import timezone
 from django.core.mail import EmailMessage
 from django.http import JsonResponse
+from django.shortcuts import redirect
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -9,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from .tasks import EmailService
 from .utils.ipcheck import get_client_ip, check_campus_ip
 
-from .models import CustomUser, EmailVerification, PasswordResetToken
+from .models import CustomUser, EmailVerification, PasswordResetToken, AdminInvitationToken
 
 LENGTH_OTP = 6
 
@@ -47,12 +48,10 @@ def request_otp(request):
             {'error': 'Email already registered'},
             status=status.HTTP_400_BAD_REQUEST
         )
-    
-    
 
-    #invokes background worker for sending equest through the email service 
+    #invokes background worker for sending equest through the email service
     EmailService.invoke_php_otp_service.apply_async(args=[email],queue='email_queue')
-    
+
     return Response(
         {'message': 'OTP sent to your email', 'email': email},
         status=status.HTTP_200_OK
@@ -125,19 +124,18 @@ def verify_otp(request):
 
 @api_view(['POST'])
 def signup(request):
-    """Step 3: User creates account with verified email."""
+    """Step 3: User creates account with verified email. Accepts optional invite token for admin signup."""
     email = request.data.get('email')
     password = request.data.get('password')
     first_name = request.data.get('first_name')
     last_name = request.data.get('last_name')
+    invite_token_str = request.data.get('token')
 
-    
     if not all([email, password, first_name, last_name]):
         return Response(
             {'error': 'email, password, first_name, and last_name are required'},
             status=status.HTTP_400_BAD_REQUEST
         )
-    
 
     is_valid = is_valid_email(email)
     if not is_valid:
@@ -146,6 +144,20 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    invitation = None
+    if invite_token_str:
+        try:
+            invitation = AdminInvitationToken.objects.get(token=invite_token_str)
+        except AdminInvitationToken.DoesNotExist:
+            return Response(
+                {'error': 'Invalid or expired invitation link'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not invitation.is_valid():
+            return Response(
+                {'error': 'Invitation link has expired'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
     try:
         verification = EmailVerification.objects.get(email=email, verified=True)
@@ -154,25 +166,24 @@ def signup(request):
             {'error': 'Email not verified. Please verify your email first.'},
             status=status.HTTP_403_FORBIDDEN
         )
-    
-   
+
     if CustomUser.objects.filter(email=email).exists():
         return Response(
             {'error': 'Email already exists'},
             status=status.HTTP_400_BAD_REQUEST
         )
-    
 
     try:
         user = CustomUser.objects.create_user(
             email=email,
             password=password,
             first_name=first_name,
-            last_name=last_name
+            last_name=last_name,
+            is_staff=bool(invitation),
         )
 
         verification.delete()
-        
+
         return Response(
             {
                 'message': 'User created successfully',
@@ -401,6 +412,26 @@ def resend_otp(request):
         {'message': 'OTP resent to your email'},
         status=status.HTTP_200_OK
     )
+
+# Admin invitation token management (staff only)
+
+def generate_token(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        return redirect('/admin/login/')
+    AdminInvitationToken.objects.all().delete()
+    AdminInvitationToken.objects.create(
+        created_by=request.user,
+        expires_at=timezone.now() + timedelta(days=3),
+    )
+    return redirect('/admin/usermanagement/admininvitationtoken/')
+
+
+def delete_token(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        return redirect('/admin/login/')
+    AdminInvitationToken.objects.all().delete()
+    return redirect('/admin/usermanagement/admininvitationtoken/')
+
 
 # Check IP address for redirection
 @api_view(['GET'])

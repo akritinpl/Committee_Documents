@@ -1,0 +1,151 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+{% with token=cl.queryset.first %}
+    <li style="width:100%;">
+        <div style="
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #f8f8f8;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        ">
+
+            {% if token %}
+                <!-- Status badge -->
+                {% if token.is_valid %}
+                    <span style="
+                        display: inline-block;
+                        padding: 4px 10px;
+                        border-radius: 12px;
+                        font-size: 12px;
+                        font-weight: 600;
+                        background: #d4edda;
+                        color: #155724;
+                        border: 1px solid #c3e6cb;
+                    ">Active</span>
+                {% else %}
+                    <span style="
+                        display: inline-block;
+                        padding: 4px 10px;
+                        border-radius: 12px;
+                        font-size: 12px;
+                        font-weight: 600;
+                        background: #f8d7da;
+                        color: #721c24;
+                        border: 1px solid #f5c6cb;
+                    ">Expired</span>
+                {% endif %}
+
+                <!-- Invite link -->
+                <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:280px;">
+                    <label style="font-size:12px; font-weight:600; color:#333; white-space:nowrap;">Invite link:</label>
+                    <input
+                        type="text"
+                        id="invite-link-input"
+                        value="http://localhost:5173/signup?token={{ token.token }}"
+                        readonly
+                        style="
+                            flex: 1;
+                            font-size: 12px;
+                            padding: 5px 8px;
+                            border: 1px solid #ccc;
+                            border-radius: 4px;
+                            background: #fff;
+                            color: #333;
+                            min-width: 0;
+                        "
+                    >
+                    <button
+                        type="button"
+                        onclick="
+                            var input = document.getElementById('invite-link-input');
+                            navigator.clipboard.writeText(input.value).then(function() {
+                                var btn = this;
+                                btn.textContent = 'Copied!';
+                                btn.style.background = '#28a745';
+                                setTimeout(function() {
+                                    btn.textContent = 'Copy';
+                                    btn.style.background = '#417690';
+                                }, 2000);
+                            }.bind(this));
+                        "
+                        style="
+                            padding: 5px 12px;
+                            font-size: 12px;
+                            font-weight: 600;
+                            background: #417690;
+                            color: white;
+                            border: none;
+                            border-radius: 4px;
+                            cursor: pointer;
+                            white-space: nowrap;
+                        "
+                    >Copy</button>
+                </div>
+
+                <!-- Expiry -->
+                <span style="font-size:12px; color:#555; white-space:nowrap;">
+                    Expires: <strong>{{ token.expires_at|date:"M d, Y H:i" }}</strong>
+                </span>
+
+                <!-- Action buttons -->
+                <form method="post" action="/authentication/v1/admin/generate-token" style="display:inline; margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" style="
+                        padding: 6px 14px;
+                        font-size: 12px;
+                        font-weight: 600;
+                        background: #417690;
+                        color: white;
+                        border: none;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        white-space: nowrap;
+                    ">Regenerate</button>
+                </form>
+
+                <form method="post" action="/authentication/v1/admin/delete-token" style="display:inline; margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" style="
+                        padding: 6px 14px;
+                        font-size: 12px;
+                        font-weight: 600;
+                        background: #ba2121;
+                        color: white;
+                        border: none;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        white-space: nowrap;
+                    ">Delete</button>
+                </form>
+
+            {% else %}
+                <!-- No token state -->
+                <span style="font-size:13px; color:#555;">No active invitation token.</span>
+
+                <form method="post" action="/authentication/v1/admin/generate-token" style="display:inline; margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" style="
+                        padding: 6px 16px;
+                        font-size: 13px;
+                        font-weight: 600;
+                        background: #28a745;
+                        color: white;
+                        border: none;
+                        border-radius: 4px;
+                        cursor: pointer;
+                    ">Generate Token</button>
+                </form>
+            {% endif %}
+
+        </div>
+    </li>
+{{ block.super }}
+{% endwith %}
+{% endblock %}
