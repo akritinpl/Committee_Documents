@@ -7,6 +7,7 @@ from pgvector.django import CosineDistance
 from documents.services.text_embeddings import TextEmbeddings
 from .query_parser import QueryParserService
 from django.db.models import Q, Max, Min, Count # Update your imports
+import config.settings as Settings
 
 class RAGService:
     def __init__(self):
@@ -20,7 +21,8 @@ class RAGService:
     def retrieve_relevant_chunks(self, user_query: str):
         # "Self-Querying"
         filters = self.query_parser.extract_filters(user_query)
-        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartDate={filters.start_date}, EndDate={filters.end_date}, BroadQuery={filters.is_broad_query}")
+        if Settings.DEBUG:
+            print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartDate={filters.start_date}, EndDate={filters.end_date}, BroadQuery={filters.is_broad_query}")
 
         query_vector = self.embedding_service.text_embeddings_query(user_query)
         if len(query_vector) == 0:
@@ -335,7 +337,6 @@ class RAGService:
 
         final_text = "\n".join(rebuilt)
         final_text = re.sub(r"\n{3,}", "\n\n", final_text).strip()
-        print(f"final text: {final_text}")
         return final_text
 
     

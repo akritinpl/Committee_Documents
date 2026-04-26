@@ -8,9 +8,11 @@ import { useAuth } from "../context/AuthContext";
 
 function preprocessCitations(content) {
   return content.replace(/\[(\d+(?:,\s*\d+)*)\]/g, (_, nums) =>
-    nums.split(/,\s*/).map(n => `[${n}](#cite-${n})`).join('')
+    nums.split(/,\s*/).map(n => `[${n}](#cite-${n})`).join(', ')
   );
 }
+
+
 
 export default function Chat() {
   const { user } = useAuth();
@@ -24,6 +26,9 @@ export default function Chat() {
   const [editingId, setEditingId] = useState(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [pendingAnimateNextAi, setPendingAnimateNextAi] = useState(false);
+  const [animatingIndex, setAnimatingIndex] = useState(null);
+  const [animatedChars, setAnimatedChars] = useState(0);
 
   const messagesEndRef = useRef(null);
   const editInputRef = useRef(null);
@@ -36,6 +41,46 @@ export default function Chat() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Keep the newest animated text in view while it's typing.
+  useEffect(() => {
+    if (animatingIndex !== null) {
+      scrollToBottom();
+    }
+  }, [animatedChars, animatingIndex]);
+
+  // Start animation only for newly generated AI messages (not loaded history).
+  useEffect(() => {
+    if (!pendingAnimateNextAi || messages.length === 0) return;
+    const lastIndex = messages.length - 1;
+    if (messages[lastIndex]?.role !== "ai") return;
+
+    setAnimatingIndex(lastIndex);
+    setAnimatedChars(0);
+    setPendingAnimateNextAi(false);
+  }, [messages, pendingAnimateNextAi]);
+
+  // Typewriter animation loop for the currently animating AI message.
+  useEffect(() => {
+    if (animatingIndex === null) return;
+
+    const fullText = messages[animatingIndex]?.content || "";
+    if (animatedChars >= fullText.length) {
+      setAnimatingIndex(null);
+      return;
+    }
+
+    const step =
+      fullText.length > 1600 ? 4 :
+      fullText.length > 900 ? 3 :
+      fullText.length > 500 ? 2 : 1;
+
+    const timer = setTimeout(() => {
+      setAnimatedChars((prev) => Math.min(prev + step, fullText.length));
+    }, 24);
+
+    return () => clearTimeout(timer);
+  }, [animatingIndex, animatedChars, messages]);
 
   // Load sessions whenever the token becomes available
   useEffect(() => {
@@ -65,6 +110,9 @@ export default function Chat() {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsLoading(false);
+    setPendingAnimateNextAi(false);
+    setAnimatingIndex(null);
+    setAnimatedChars(0);
     setMessages([]);
     setInputValue("");
     setSessionId(null);
@@ -87,6 +135,9 @@ export default function Chat() {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsLoading(false);
+    setPendingAnimateNextAi(false);
+    setAnimatingIndex(null);
+    setAnimatedChars(0);
     setMessages([]);
     setInputValue("");
     setSessionId(id);
@@ -124,6 +175,7 @@ export default function Chat() {
 
     const isNewSession = !sessionId;
     const userMessage = { role: "user", content: inputValue };
+    setPendingAnimateNextAi(true);
     setMessages((prev) => [...prev, userMessage]);
     setInputValue("");
     setIsLoading(true);
@@ -184,11 +236,11 @@ export default function Chat() {
 
   return (
     <>
-      <div className="w-full flex-1 h-[calc(100vh-7rem)] max-h-[900px] flex gap-4">
+      <div className="w-full flex-1 h-[calc(100vh-3rem)] min-h-0 flex gap-4 overflow-hidden">
 
         {/* Sessions Sidebar */}
         {sessions.length > 0 && (
-        <aside className="w-64 shrink-0 flex flex-col">
+        <aside className="w-64 shrink-0 flex flex-col min-h-0">
           <div className="px-1 pt-[17px] pb-3 flex items-center justify-between">
             <span className="text-xs font-semibold text-grey uppercase tracking-wider">Previous chats</span>
             <button
@@ -198,7 +250,7 @@ export default function Chat() {
               New chat
             </button>
           </div>
-          <ul className="flex-1 overflow-y-auto space-y-0.5">
+          <ul className="flex-1 min-h-0 overflow-y-auto space-y-0.5">
             {sessions.map((s) => {
               const isActive = s.session_id === sessionId;
               return (
@@ -248,7 +300,7 @@ export default function Chat() {
         )}
 
         {/* Main Chat Area */}
-        <section className="flex-1 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+        <section className="flex-1 min-h-0 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-100 bg-white z-10 shrink-0">
             <p className="text-sm text-gray-500">
               Start a conversation with the chatbot to get answers from
@@ -257,7 +309,7 @@ export default function Chat() {
           </div>
 
           {/* Scrollable Message List */}
-          <div className="flex-1 px-5 py-4 overflow-y-auto space-y-4">
+          <div className="flex-1 min-h-0 px-5 py-4 overflow-y-auto space-y-4">
 
             {messages.length === 0 ? (
               <div className="h-full rounded-lg bg-gray-50 border border-dashed border-gray-200 flex items-center justify-center text-sm text-gray-400 px-6 text-center">
@@ -265,20 +317,58 @@ export default function Chat() {
               </div>
             ) : (
               messages.map((msg, index) => (
+                (() => {
+                  const isNewestMessage = index === messages.length - 1;
+                  const shouldHoldForAnimationStart =
+                    msg.role === "ai" &&
+                    isNewestMessage &&
+                    pendingAnimateNextAi &&
+                    animatingIndex === null;
+
+                  const renderedContent =
+                    shouldHoldForAnimationStart
+                      ? ""
+                      : msg.role === "ai" && index === animatingIndex
+                        ? msg.content.slice(0, animatedChars)
+                        : msg.content;
+
+                  return (
                 <div
                   key={index}
                   className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div
-                    className={`max-w-[75%] p-4 rounded-xl shadow-sm text-sm ${msg.role === "user"
+                    className={`max-w-[85%] p-5 rounded-xl shadow-sm ${msg.role === "user"
                         ? "bg-blue-50 text-blue-950 border border-blue-100"
-                        : "bg-white text-gray-700 border border-gray-200"
+                        : "bg-white text-gray-800 border border-gray-200"
                       }`}
                   >
                     {/* Render Markdown Content */}
-                    <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-a:text-G_orange">
+                    <div className={`max-w-none ${
+                      msg.role === "user"
+                        ? "text-[1rem] leading-7"
+                        : "prose prose-base max-w-none leading-7 prose-p:my-2 prose-li:my-1 prose-ul:my-3 prose-ol:my-3 prose-ul:list-disc prose-ol:list-decimal prose-li:marker:text-gray-500 prose-strong:font-semibold prose-headings:font-semibold prose-a:text-G_orange prose-a:no-underline hover:prose-a:underline"
+                    }`}>
                       <ReactMarkdown
                         components={{
+                          h1: ({ children }) => (
+                            <h2 className="text-xl font-bold text-navy mt-4 mb-2">{children}</h2>
+                          ),
+                          h2: ({ children }) => (
+                            <h2 className="text-lg font-bold text-navy mt-4 mb-2">{children}</h2>
+                          ),
+                          h3: ({ children }) => (
+                            <h3 className="text-base font-semibold text-navy mt-3 mb-2">{children}</h3>
+                          ),
+                          ul: ({ children }) => (
+                            <ul className="list-disc pl-6 my-3 space-y-2">{children}</ul>
+                          ),
+                          ol: ({ children }) => (
+                            <ol className="list-decimal pl-6 my-3 space-y-2">{children}</ol>
+                          ),
+                          li: ({ children }) => (
+                            <li className="leading-7">{children}</li>
+                          ),
                           a: ({ href, children }) => {
                             const citeMatch = href?.match(/^#cite-(\d+)$/);
                             if (citeMatch) {
@@ -307,11 +397,15 @@ export default function Chat() {
                           }
                         }}
                       >
-                        {preprocessCitations(msg.content)}
+                        {preprocessCitations(
+                          renderedContent
+                        )}
                       </ReactMarkdown>
                     </div>
                   </div>
                 </div>
+                  );
+                })()
               ))
             )}
 
