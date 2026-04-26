@@ -6,7 +6,7 @@ from documents.models import Chunk
 from pgvector.django import CosineDistance
 from documents.services.text_embeddings import TextEmbeddings
 from .query_parser import QueryParserService
-from django.db.models import Q, Max, Min, Count # Update your imports
+from django.db.models import Q, Max, Min, Count
 
 class RAGService:
     def __init__(self):
@@ -72,22 +72,27 @@ class RAGService:
     def _contextualize_query(self, user_query: str, chat_history: list) -> str:
         """Rewrite a follow-up query into a standalone search query using conversation history."""
         try:
+            system_content = (
+                "Given the conversation history and a follow-up question, "
+                "rewrite the follow-up into a standalone search query. "
+                "Return only the rewritten query, nothing else. "
+                
+                "CRITICAL RULES: "
+                "1. DATES: If the previous assistant response mentioned a specific date, "
+                "and the user refers to it (e.g., 'that day', 'then', 'those minutes'), "
+                "you MUST include that specific date in your rewritten query. "
+                "2. TOPIC SHIFTS: If the user's new question introduces a DIFFERENT course/subject, "
+                "or asks a BROAD general question (e.g., 'Summarize 2025', 'What were all decisions?'), "
+                "DO NOT include courses or subjects from previous turns. Drop them entirely from the rewritten query. "
+                "3. FOLLOW-UPS: ONLY carry over a previous course or subject if the user uses a pronoun "
+                "(e.g., 'Who taught it?', 'Did that class get approved?') or clearly implies they are "
+                "still asking about the exact same specific topic."
+            )
+            
             response = self.llm_client.chat.completions.create(
-                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
+                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_2"),
                 messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "Given the conversation history and a follow-up question, "
-                            "rewrite the follow-up into a standalone search query that includes "
-                            "all necessary context from the history. "
-                            "If the question is already self-contained, return it as-is. "
-                            "Return only the rewritten query, nothing else."
-                            "CRITICAL: If the previous assistant response mentioned a specific date, "
-                            "and the user refers to it (e.g., 'that day', 'then', 'those minutes'), "
-                            "you MUST include that specific date in your rewritten query."
-                        )
-                    },
+                    {"role": "system", "content": system_content},
                     *chat_history,
                     {"role": "user", "content": user_query}
                 ],
@@ -171,16 +176,14 @@ class RAGService:
         {user_query}
         """
 
-        # Build messages: system prompt + prior conversation turns + current query
         messages = [{"role": "system", "content": prompt}]
         if chat_history:
             messages.extend(chat_history)
         messages.append({"role": "user", "content": user_query})
 
-        # Generate the Response
         try:
             response = self.llm_client.chat.completions.create(
-                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
+                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_2"),
                 messages=messages,
                 temperature=0.3
             )
