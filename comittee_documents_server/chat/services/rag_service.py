@@ -20,7 +20,7 @@ class RAGService:
     def retrieve_relevant_chunks(self, user_query: str):
         # "Self-Querying"
         filters = self.query_parser.extract_filters(user_query)
-        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, StartDate={filters.start_date}, EndDate={filters.end_date}, BroadQuery={filters.is_broad_query}")
+        print(f"\n[DEBUG] Extracted Filters: Courses={filters.specific_courses}, Subjects={filters.general_subjects}, SpecificDates={filters.specific_dates}, StartDate={filters.start_date}, EndDate={filters.end_date}, BroadQuery={filters.is_broad_query}, MetadataIntent={filters.metadata_intent}, TargetPerson={filters.target_person}")
 
         query_vector = self.embedding_service.text_embeddings_query(user_query)
         if len(query_vector) == 0:
@@ -49,13 +49,19 @@ class RAGService:
             
             qs = qs.filter(subject_q)
 
-        if filters.specific_date:
-            qs = qs.filter(document__meeting_date=filters.specific_date)
+        if filters.specific_dates:
+            qs = qs.filter(document__meeting_date__in=filters.specific_dates)
         else:
             if filters.start_date:
                 qs = qs.filter(document__meeting_date__gte=filters.start_date)
             if filters.end_date:
                 qs = qs.filter(document__meeting_date__lte=filters.end_date)
+
+        if filters.target_person:
+            qs = qs.filter(
+                Q(document__present_members__icontains=filters.target_person) | 
+                Q(text__icontains=filters.target_person)
+            )
 
         qs = qs.distinct()
 
@@ -72,32 +78,45 @@ class RAGService:
     def _contextualize_query(self, user_query: str, chat_history: list) -> str:
         """Rewrite a follow-up query into a standalone search query using conversation history."""
         try:
+            history_text = ""
+            for msg in chat_history[-10:]:
+                role = "User" if msg['role'] == 'user' else "Assistant"
+                history_text += f"{role}: {msg['content']}\n"
+
             system_content = (
                 "Given the conversation history and a follow-up question, "
                 "rewrite the follow-up into a standalone search query. "
                 "Return only the rewritten query, nothing else. "
                 
                 "CRITICAL RULES: "
-                "1. DATES: If the previous assistant response mentioned a specific date, "
-                "and the user refers to it (e.g., 'that day', 'then', 'those minutes'), "
-                "you MUST include that specific date in your rewritten query. "
-                "2. TOPIC SHIFTS: If the user's new question introduces a DIFFERENT course/subject, "
-                "or asks a BROAD general question (e.g., 'Summarize 2025', 'What were all decisions?'), "
-                "DO NOT include courses or subjects from previous turns. Drop them entirely from the rewritten query. "
-                "3. FOLLOW-UPS: ONLY carry over a previous course or subject if the user uses a pronoun "
-                "(e.g., 'Who taught it?', 'Did that class get approved?') or clearly implies they are "
-                "still asking about the exact same specific topic."
+                "1. DATES (EXTREMELY IMPORTANT): If the assistant's previous response contained a specific date (e.g., '2025-11-11'), "
+                "and the user refers to it using pronouns (e.g., 'that day', 'then', 'that meeting'), "
+                "you MUST physically replace 'that day' with the actual date in your rewritten query. "
+                "-> EXAMPLE: If history says 'The latest meeting was 2025-11-11' and user asks 'What courses were discussed on that day?', "
+                "you MUST output 'What courses were discussed in the meeting on 2025-11-11?'. "
+                "2. PEOPLE & PRONOUNS: If the user refers to a person using pronouns (e.g., 'he', 'she', 'they', 'the professor'), "
+                "you MUST replace the pronoun with their actual name from the conversation history. "
+                "-> EXAMPLE: 'while he was there' -> 'while Todd Neller was present'. "
+                "3. TOPIC SHIFTS: If the user's new question introduces a DIFFERENT course/subject, "
+                "or asks a BROAD general question, DO NOT carry over previous courses. "
+                "4. FOLLOW-UPS: ONLY carry over a previous course if the user uses a pronoun (e.g., 'Who taught it?')."
+            )
+
+            user_prompt = (
+                f"--- CONVERSATION HISTORY ---\n{history_text}\n"
+                f"--- NEW FOLLOW-UP QUESTION ---\nUser: {user_query}\n\n"
+                f"Output ONLY the standalone rewritten query:"
             )
             
             response = self.llm_client.chat.completions.create(
-                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_2"),
+                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
                 messages=[
                     {"role": "system", "content": system_content},
                     *chat_history,
-                    {"role": "user", "content": user_query}
+                    {"role": "user", "content": user_prompt}
                 ],
                 temperature=0.0,
-                max_tokens=100,
+                max_tokens=150,
             )
             return response.choices[0].message.content.strip()
         except Exception:
@@ -111,7 +130,12 @@ class RAGService:
 
         # Contextualize the query if there is prior conversation history
         retrieval_query = self._contextualize_query(user_query, chat_history) if chat_history else user_query
+
+        print(f"\n[DEBUG] Rewritten Query: {retrieval_query}")
+
         filters = self.query_parser.extract_filters(retrieval_query)
+
+        print(f"\n[DEBUG 2] Metadata Trap Check -> Intent: {filters.metadata_intent} | Person: {filters.target_person} | Broad: {filters.is_broad_query}")
 
         # Check for Hybrid Metadata Mode
         if filters.metadata_intent:
@@ -164,7 +188,9 @@ class RAGService:
         
         CRITICAL INSTRUCTIONS: 
         1. CITATIONS: When you state a fact from the context, you MUST cite the source using its bracketed number, like this: [1] or [2].
-        2. TEMPORAL CONTEXT: When encountering relative time phrases in the text (like "next year"), you MUST contextualize them using the 'Date' provided for that specific source.
+        
+        2. TEMPORAL CONTEXT & HISTORICAL TENSE: When encountering relative time phrases (like "next year"), contextualize them using the 'Date' provided for that source. Furthermore, these are historical documents. You MUST use the correct past tense for past events. Do NOT state past proposals as current absolute facts (e.g., do not say "ECON 103 is being eliminated" based on a 2003 document). Instead, explicitly anchor the event in time (e.g., "In December 2003, it was proposed that ECON 103 be eliminated").
+        
         3. SYNTHESIS & SUMMARIZATION: If the user asks for a summary, main trends, or overarching decisions, you ARE ALLOWED and ENCOURAGED to synthesize information across multiple sources to identify themes. You do not need to find an exact sentence stating the "trend"; deduce it logically from the provided text.
         
         Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents. Also, include in which document the question answer was present"
@@ -214,16 +240,20 @@ class RAGService:
                     {
                         "role": "system",
                         "content": (
-                            "Generate a concise 4-6 word title summarizing the user's question. "
-                            "The title must be complete and make sense on its own. "
-                            "Return ONLY the title — no punctuation, quotes, or explanation. "
-                            "If the input is gibberish or too vague to summarize, reply with exactly: FALLBACK"
+                            "You are an expert at creating highly descriptive, punchy titles for chat sessions. "
+                            "Based on the user's first message, generate a 2-5 word title that captures the core topic. "
+                            "CRITICAL GUIDELINES:\n"
+                            "1. Strip out conversational filler (e.g., 'how do I', 'help me with', 'what is', 'can you').\n"
+                            "2. Focus on the main entities, subjects, or actions.\n"
+                            "3. Use Title Case (e.g., 'Docker Migration Fix', 'APPC Metadata Retrieval').\n"
+                            "4. Return ONLY the title text. Do not include quotes, periods, or preamble.\n"
+                            "5. If the input is gibberish, a single word greeting (e.g., 'hi'), or too vague, reply exactly with: FALLBACK"
                         )
                     },
                     {"role": "user", "content": user_query}
                 ],
-                temperature=0.3,
-                max_tokens=40,
+                temperature=0.2,
+                max_tokens=30,
             )
             title = response.choices[0].message.content.strip()
             if not title or title == "FALLBACK" or len(title) < 3:
@@ -260,11 +290,15 @@ class RAGService:
             return f"There are currently {count} meeting minutes stored in the database."
 
         if filters.metadata_intent == "MEMBER_ATTENDANCE" and filters.target_person:
-            docs = Document.objects.filter(present_members__contains=[filters.target_person]).order_by('-meeting_date')
+            docs = Document.objects.filter(
+                Q(present_members__icontains=filters.target_person) | 
+                Q(chunks__text__icontains=filters.target_person)
+            ).distinct().order_by('-meeting_date')
+            
             if docs.exists():
                 dates = [str(d.meeting_date) for d in docs[:5]]
-                return f"{filters.target_person} was present at {docs.count()} meetings, including: {', '.join(dates)}."
-            return f"I could not find any records of {filters.target_person} attending the meetings in the database."
+                return f"{filters.target_person} was present at or mentioned in {docs.count()} meetings, including: {', '.join(dates)}."
+            return f"I could not find any records of {filters.target_person} attending or being mentioned in the meetings in the database."
 
         if filters.metadata_intent == "COURSE_CATALOG":
             courses = Course.objects.all()[:10]
