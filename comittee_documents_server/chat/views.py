@@ -43,7 +43,11 @@ def session_messages_view(request, session_id):
 
     messages = Message.objects.filter(session_id=session).order_by('timestamp', 'message_id')
     data = [
-        {"role": "user" if msg.role == Message.Role.USER else "ai", "content": msg.content}
+        {
+            "role": "user" if msg.role == Message.Role.USER else "ai",
+            "content": msg.content,
+            "sources": msg.sources if msg.role == Message.Role.ASSISTANT else [],
+        }
         for msg in messages
     ]
     return Response(data, status=status.HTTP_200_OK)
@@ -109,8 +113,18 @@ def chat_query_view(request):
         result = rag.generate_answer(user_query, chat_history=chat_history)
 
         # Persist user message and model response
-        Message.objects.create(session_id=session, role=Message.Role.USER, content=user_query)
-        Message.objects.create(session_id=session, role=Message.Role.ASSISTANT, content=result["answer"])
+        Message.objects.create(
+            session_id=session,
+            role=Message.Role.USER,
+            content=user_query,
+            sources=[],
+        )
+        Message.objects.create(
+            session_id=session,
+            role=Message.Role.ASSISTANT,
+            content=result["answer"],
+            sources=result.get("sources", []),
+        )
         session.last_updated = timezone.now()
         if is_first_message and not session.session_title:
             session.session_title = rag.generate_title(user_query)[:TITLE_MAX_LENGTH]
@@ -118,6 +132,7 @@ def chat_query_view(request):
 
         result["session_id"] = str(session.session_id)
         result["session_title"] = session.session_title
+
         return Response(result, status=status.HTTP_200_OK)
 
     except Exception as e:

@@ -154,16 +154,53 @@ class RAGService:
         context_block = "\n\n".join(context_texts)
 
         prompt = f"""
-        You are an expert academic assistant analyzing university committee minutes.
-        Answer the user's question using ONLY the provided context. 
-        
-        CRITICAL INSTRUCTIONS: 
-        1. CITATIONS: When you state a fact from the context, you MUST cite the source using its bracketed number, like this: [1] or [2].
-        2. TEMPORAL CONTEXT: When encountering relative time phrases in the text (like "next year"), you MUST contextualize them using the 'Date' provided for that specific source.
-        3. SYNTHESIS & SUMMARIZATION: If the user asks for a summary, main trends, or overarching decisions, you ARE ALLOWED and ENCOURAGED to synthesize information across multiple sources to identify themes. You do not need to find an exact sentence stating the "trend"; deduce it logically from the provided text.
-        
-        Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents. Also, include in which document the question answer was present"
+                    You are an academic assistant analyzing university committee minutes.
 
+                    YOU MUST FOLLOW ALL RULES EXACTLY.
+
+                    ────────────────────────
+                    ABSOLUTE OUTPUT RULES
+                    ────────────────────────
+
+                    1. OUTPUT FORMAT IS STRICTLY MARKDOWN LISTS ONLY
+                    - DO NOT write any heading like "Answer"
+                    - DO NOT write any introductory or concluding text
+                    - DO NOT write paragraphs
+
+                    2. OUTPUT STRUCTURE (MANDATORY)
+
+                    ## Answer
+                    - One clear bullet point summarizing the main finding [citation].
+                    - One clear bullet point for secondary finding [citation].
+
+                    ## Key Details
+                    - One bullet point per detail [citation].
+                    - Each bullet must be short and factual.
+
+                    ## Timeline (only if applicable)
+                    - **Month Year:** event description [citation].
+
+                    3. BULLET RULE (VERY IMPORTANT)
+                    - Every line MUST start with "- "
+                    - Each bullet MUST be one idea only
+                    - No bullet may exceed 2 sentences
+
+                    4. CITATION RULE (CRITICAL)
+                    - Use ONLY relevant citations at end of each bullet
+                    - MAX 2 citations per bullet
+                    - NEVER list long citation chains
+                    - Merge citations from the same document into ONE if possible
+
+                    5. NO EXTRA TEXT RULE
+                    - You MUST NOT output:
+                    - "Answer"
+                    - explanations
+                    - paragraphs
+                    - labels outside the structure
+
+                    6. IF NO VALID ANSWER EXISTS:
+                    Return EXACTLY:
+                    - I cannot answer this based on the provided documents.
         Context:
         {context_block}
 
@@ -184,7 +221,7 @@ class RAGService:
                 messages=messages,
                 temperature=0.3
             )
-            answer = response.choices[0].message.content
+            answer = self._normalize_answer_markdown(response.choices[0].message.content)
 
             bracket_contents = re.findall(r'\[(.*?)\]', answer)
             cited_ids = set()
@@ -239,6 +276,68 @@ class RAGService:
         if norm == 0:
             return text_embeddings
         return text_embeddings / norm
+
+    def _normalize_answer_markdown(self, text: str) -> str:
+        """
+        Normalize model markdown before sending to frontend:
+        - drop top-level '## Answer' heading
+        - keep other headings (e.g. Key Details, Timeline)
+        - ensure each bullet is on its own line with blank spacing
+        """
+        if not text:
+            return text
+
+        normalized = text.replace("\\n", "\n").replace("\r\n", "\n").strip()
+        lines = normalized.split("\n")
+
+        output_lines = []
+        for raw_line in lines:
+            line = raw_line.strip()
+            if not line:
+                continue
+
+            # Remove only the Answer heading; preserve other section headings.
+            if re.match(r"^#{1,6}\s*answer\s*$", line, flags=re.IGNORECASE):
+                continue
+
+            # Split accidental inline bullets after headings/content.
+            if line.startswith("## "):
+                output_lines.append(line)
+                continue
+
+            # Convert inline bullet runs into separate lines.
+            line = re.sub(r"\s+(?=-\s+)", "\n", line)
+            parts = [p.strip() for p in line.split("\n") if p.strip()]
+            output_lines.extend(parts)
+
+        # Rebuild with readable spacing:
+        # - blank line before each heading
+        # - blank line between bullets
+        rebuilt = []
+        for i, line in enumerate(output_lines):
+            is_heading = line.startswith("#")
+            is_bullet = line.startswith("- ")
+
+            if i > 0:
+                prev = output_lines[i - 1]
+                prev_is_heading = prev.startswith("#")
+                prev_is_bullet = prev.startswith("- ")
+
+                if is_heading:
+                    rebuilt.append("")
+                elif is_bullet and prev_is_bullet:
+                    rebuilt.append("")
+                elif is_bullet and prev_is_heading:
+                    # keep heading directly above first bullet
+                    pass
+
+            rebuilt.append(line)
+
+        final_text = "\n".join(rebuilt)
+        final_text = re.sub(r"\n{3,}", "\n\n", final_text).strip()
+        print(f"final text: {final_text}")
+        return final_text
+
     
     def _handle_metadata_query(self, filters):
         """Executes direct Django ORM queries for metadata questions."""

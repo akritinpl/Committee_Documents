@@ -20,6 +20,7 @@ class Message(models.Model):
     session_id = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='messages', null=False)
     role = models.CharField(max_length=10, choices=Role.choices)
     content = models.TextField()
+    sources = models.JSONField(default=list, blank=True)
     timestamp = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
