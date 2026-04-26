@@ -95,14 +95,17 @@ function Auth() {
                 </button>
               </p>
 
-              <form onSubmit={handleLoginSubmit} className="flex flex-col gap-5">
+              <form onSubmit={handleLoginSubmit} className="flex flex-col gap-5" autoComplete="on">
                 <div className="flex flex-col gap-1.5">
-                  <label className={cls.labelClass}>Email</label>
+                  <label htmlFor="login-email" className={cls.labelClass}>Email</label>
                   <input
+                    id="login-email"
+                    name="email"
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="you@gettysburg.edu"
+                    autoComplete="username"
                     className={cls.inputClass}
                   />
                   {loginErrors.email && (
@@ -112,7 +115,7 @@ function Auth() {
 
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <label className={cls.labelClass}>Password</label>
+                    <label htmlFor="login-password" className={cls.labelClass}>Password</label>
                     <button
                       type="button"
                       onClick={() => goTo('forgot')}
@@ -122,10 +125,13 @@ function Auth() {
                     </button>
                   </div>
                   <input
+                    id="login-password"
+                    name="password"
                     type="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     placeholder="Enter your password"
+                    autoComplete="current-password"
                     className={cls.inputClass}
                   />
                   {loginErrors.password && (
@@ -154,14 +160,17 @@ function Auth() {
                 Enter your email and we'll send you a reset link.
               </p>
 
-              <form onSubmit={handleForgotSubmit} className="flex flex-col gap-5">
+              <form onSubmit={handleForgotSubmit} className="flex flex-col gap-5" autoComplete="on">
                 <div className="flex flex-col gap-1.5">
-                  <label className={cls.labelClass}>Email</label>
+                  <label htmlFor="forgot-email" className={cls.labelClass}>Email</label>
                   <input
+                    id="forgot-email"
+                    name="email"
                     type="email"
                     value={forgotEmail}
                     onChange={e => setForgotEmail(e.target.value)}
                     placeholder="you@gettysburg.edu"
+                    autoComplete="email"
                     className={cls.inputClass}
                   />
                   {forgotError && (

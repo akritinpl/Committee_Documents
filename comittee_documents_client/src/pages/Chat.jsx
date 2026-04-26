@@ -337,6 +337,7 @@ export default function Chat() {
             <button
               type="submit"
               disabled={isLoading || !inputValue.trim()}
+              title="Send message"
               className="px-6 py-3 bg-G_orange hover:bg-orange-600 active:scale-[0.98] text-white rounded-lg font-medium text-sm transition-all shadow-sm shadow-orange-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Send</span>

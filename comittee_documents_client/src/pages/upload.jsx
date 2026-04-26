@@ -206,7 +206,8 @@ function Upload() {
                           removeFile(id);
                         }}
                         className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
-                        aria-label="Remove"
+                        aria-label="Remove file from list"
+                        title="Remove file from list"
                       >
                         <span className="text-lg leading-none">×</span>
                       </button>
