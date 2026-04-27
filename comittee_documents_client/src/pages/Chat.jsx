@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
 
@@ -240,63 +242,61 @@ export default function Chat() {
 
         {/* Sessions Sidebar */}
         {sessions.length > 0 && (
-        <aside className="w-64 shrink-0 flex flex-col min-h-0">
-          <div className="px-1 pt-[17px] pb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold text-grey uppercase tracking-wider">Previous chats</span>
-            <button
-              onClick={handleNewChat}
-              className="px-3 py-1 text-xs font-semibold rounded-lg border border-G_orange text-G_orange bg-white hover:bg-orange-200 hover:text-orange-400 transition-colors"
-            >
-              New chat
-            </button>
-          </div>
-          <ul className="flex-1 min-h-0 overflow-y-auto space-y-0.5">
-            {sessions.map((s) => {
-              const isActive = s.session_id === sessionId;
-              return (
-                <li key={s.session_id} className="group">
-                  {editingId === s.session_id ? (
-                    <input
-                      ref={editInputRef}
-                      value={editingTitle}
-                      onChange={(e) => setEditingTitle(e.target.value)}
-                      onBlur={() => handleRename(s.session_id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleRename(s.session_id);
-                        if (e.key === "Escape") setEditingId(null);
-                      }}
-                      className="w-full px-3 py-2.5 text-sm text-navy bg-white rounded-lg outline-none border border-orange-300 shadow-sm"
-                    />
-                  ) : (
-                    <div className={`flex items-center gap-2 rounded-lg px-2 py-2 transition-colors overflow-hidden ${
-                      isActive ? "bg-white shadow-sm border-l-2 border-G_orange" : "hover:bg-white border-l-2 border-transparent"
-                    }`}>
-                      <button
-                        onClick={() => handleSelectSession(s.session_id)}
-                        onDoubleClick={() => handleStartRename(s)}
-                        className={`flex-1 min-w-0 text-left text-sm line-clamp-2 transition-colors ${
-                          isActive ? "text-navy font-medium" : "text-grey group-hover:text-navy"
-                        }`}
-                        title={`${s.title}\nDouble-click to rename`}
-                      >
-                        {s.title}
-                      </button>
-                      <button
-                        onClick={() => setConfirmDeleteId(s.session_id)}
-                        title="Delete chat"
-                        className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded text-silver hover:text-red-500"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-                        </svg>
-                      </button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
+          <aside className="w-64 shrink-0 flex flex-col">
+            <div className="px-1 pt-[17px] pb-3 flex items-center justify-between">
+              <span className="text-xs font-semibold text-grey uppercase tracking-wider">Previous chats</span>
+              <button
+                onClick={handleNewChat}
+                className="px-3 py-1 text-xs font-semibold rounded-lg border border-G_orange text-G_orange bg-white hover:bg-orange-200 hover:text-orange-400 transition-colors"
+              >
+                New chat
+              </button>
+            </div>
+            <ul className="flex-1 overflow-y-auto space-y-0.5">
+              {sessions.map((s) => {
+                const isActive = s.session_id === sessionId;
+                return (
+                  <li key={s.session_id} className="group">
+                    {editingId === s.session_id ? (
+                      <input
+                        ref={editInputRef}
+                        value={editingTitle}
+                        onChange={(e) => setEditingTitle(e.target.value)}
+                        onBlur={() => handleRename(s.session_id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleRename(s.session_id);
+                          if (e.key === "Escape") setEditingId(null);
+                        }}
+                        className="w-full px-3 py-2.5 text-sm text-navy bg-white rounded-lg outline-none border border-orange-300 shadow-sm"
+                      />
+                    ) : (
+                      <div className={`flex items-center gap-2 rounded-lg px-2 py-2 transition-colors overflow-hidden ${isActive ? "bg-white shadow-sm border-l-2 border-G_orange" : "hover:bg-white border-l-2 border-transparent"
+                        }`}>
+                        <button
+                          onClick={() => handleSelectSession(s.session_id)}
+                          onDoubleClick={() => handleStartRename(s)}
+                          className={`flex-1 min-w-0 text-left text-sm line-clamp-2 transition-colors ${isActive ? "text-navy font-medium" : "text-grey group-hover:text-navy"
+                            }`}
+                          title={`${s.title}\nDouble-click to rename`}
+                        >
+                          {s.title}
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(s.session_id)}
+                          title="Delete chat"
+                          className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded text-silver hover:text-red-500"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
         )}
 
         {/* Main Chat Area */}
@@ -338,18 +338,20 @@ export default function Chat() {
                   className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   <div
-                    className={`max-w-[85%] p-5 rounded-xl shadow-sm ${msg.role === "user"
-                        ? "bg-blue-50 text-blue-950 border border-blue-100"
-                        : "bg-white text-gray-800 border border-gray-200"
+                    className={`max-w-[85%] p-5 rounded-xl shadow-sm text-sm ${msg.role === "user"
+                      ? "bg-blue-50 text-blue-950 border border-blue-100"
+                      : "bg-white text-gray-700 border border-gray-200"
                       }`}
                   >
                     {/* Render Markdown Content */}
                     <div className={`max-w-none ${
                       msg.role === "user"
                         ? "text-[1rem] leading-7"
-                        : "prose prose-base max-w-none leading-7 prose-p:my-2 prose-li:my-1 prose-ul:my-3 prose-ol:my-3 prose-ul:list-disc prose-ol:list-decimal prose-li:marker:text-gray-500 prose-strong:font-semibold prose-headings:font-semibold prose-a:text-G_orange prose-a:no-underline hover:prose-a:underline"
+                        : "prose prose-sm max-w-none prose-p:leading-relaxed prose-a:text-G_orange prose-table:w-full prose-table:border-collapse prose-table:border prose-table:border-silver prose-th:border prose-th:border-silver prose-th:bg-alabaster prose-th:text-navy prose-th:p-3 prose-td:border prose-td:border-silver prose-td:p-3 prose-td:align-top"
                     }`}>
                       <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        rehypePlugins={[rehypeRaw]}
                         components={{
                           h1: ({ children }) => (
                             <h2 className="text-xl font-bold text-navy mt-4 mb-2">{children}</h2>
