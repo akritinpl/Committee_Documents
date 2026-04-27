@@ -216,7 +216,7 @@ class RAGService:
                 messages=messages,
                 temperature=0.3
             )
-            answer = self._normalize_answer_markdown(response.choices[0].message.content)
+            answer = response.choices[0].message.content
 
             bracket_contents = re.findall(r'\[(.*?)\]', answer)
             cited_ids = set()
@@ -276,65 +276,65 @@ class RAGService:
             return text_embeddings
         return text_embeddings / norm
 
-    def _normalize_answer_markdown(self, text: str) -> str:
-        """
-        Normalize model markdown before sending to frontend:
-        - drop top-level '## Answer' heading
-        - keep other headings (e.g. Key Details, Timeline)
-        - ensure each bullet is on its own line with blank spacing
-        """
-        if not text:
-            return text
+    # def _normalize_answer_markdown(self, text: str) -> str:
+    #     """
+    #     Normalize model markdown before sending to frontend:
+    #     - drop top-level '## Answer' heading
+    #     - keep other headings (e.g. Key Details, Timeline)
+    #     - ensure each bullet is on its own line with blank spacing
+    #     """
+    #     if not text:
+    #         return text
 
-        normalized = text.replace("\\n", "\n").replace("\r\n", "\n").strip()
-        lines = normalized.split("\n")
+    #     normalized = text.replace("\\n", "\n").replace("\r\n", "\n").strip()
+    #     lines = normalized.split("\n")
 
-        output_lines = []
-        for raw_line in lines:
-            line = raw_line.strip()
-            if not line:
-                continue
+    #     output_lines = []
+    #     for raw_line in lines:
+    #         line = raw_line.strip()
+    #         if not line:
+    #             continue
 
-            # Remove only the Answer heading; preserve other section headings.
-            if re.match(r"^#{1,6}\s*answer\s*$", line, flags=re.IGNORECASE):
-                continue
+    #         # Remove only the Answer heading; preserve other section headings.
+    #         if re.match(r"^#{1,6}\s*answer\s*$", line, flags=re.IGNORECASE):
+    #             continue
 
-            # Split accidental inline bullets after headings/content.
-            if line.startswith("## "):
-                output_lines.append(line)
-                continue
+    #         # Split accidental inline bullets after headings/content.
+    #         if line.startswith("## "):
+    #             output_lines.append(line)
+    #             continue
 
-            # Convert inline bullet runs into separate lines.
-            line = re.sub(r"\s+(?=-\s+)", "\n", line)
-            parts = [p.strip() for p in line.split("\n") if p.strip()]
-            output_lines.extend(parts)
+    #         # Convert inline bullet runs into separate lines.
+    #         line = re.sub(r"\s+(?=-\s+)", "\n", line)
+    #         parts = [p.strip() for p in line.split("\n") if p.strip()]
+    #         output_lines.extend(parts)
 
-        # Rebuild with readable spacing:
-        # - blank line before each heading
-        # - blank line between bullets
-        rebuilt = []
-        for i, line in enumerate(output_lines):
-            is_heading = line.startswith("#")
-            is_bullet = line.startswith("- ")
+    #     # Rebuild with readable spacing:
+    #     # - blank line before each heading
+    #     # - blank line between bullets
+    #     rebuilt = []
+    #     for i, line in enumerate(output_lines):
+    #         is_heading = line.startswith("#")
+    #         is_bullet = line.startswith("- ")
 
-            if i > 0:
-                prev = output_lines[i - 1]
-                prev_is_heading = prev.startswith("#")
-                prev_is_bullet = prev.startswith("- ")
+    #         if i > 0:
+    #             prev = output_lines[i - 1]
+    #             prev_is_heading = prev.startswith("#")
+    #             prev_is_bullet = prev.startswith("- ")
 
-                if is_heading:
-                    rebuilt.append("")
-                elif is_bullet and prev_is_bullet:
-                    rebuilt.append("")
-                elif is_bullet and prev_is_heading:
-                    # keep heading directly above first bullet
-                    pass
+    #             if is_heading:
+    #                 rebuilt.append("")
+    #             elif is_bullet and prev_is_bullet:
+    #                 rebuilt.append("")
+    #             elif is_bullet and prev_is_heading:
+    #                 # keep heading directly above first bullet
+    #                 pass
 
-            rebuilt.append(line)
+    #         rebuilt.append(line)
 
-        final_text = "\n".join(rebuilt)
-        final_text = re.sub(r"\n{3,}", "\n\n", final_text).strip()
-        return final_text
+    #     final_text = "\n".join(rebuilt)
+    #     final_text = re.sub(r"\n{3,}", "\n\n", final_text).strip()
+    #     return final_text
 
     
     def _handle_metadata_query(self, filters):
