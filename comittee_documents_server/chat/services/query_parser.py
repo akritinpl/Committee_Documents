@@ -20,16 +20,19 @@ class QueryFilters(BaseModel):
         default_factory=list, 
         description="List of general departments or subjects mentioned WITHOUT a specific course number (e.g., 'The Mathematics Department')."
     )
-    specific_date: Optional[date] = Field(default=None, description="A specific date mentioned (e.g., 2025-11-11).")
-    start_date: Optional[date] = Field(default=None, description="The start of a date range.")
-    end_date: Optional[date] = Field(default=None, description="The end of a date range.")
+    specific_dates: List[str] = Field(
+        default_factory=list, 
+        description="A list of specific dates mentioned, formatted STRICTLY as YYYY-MM-DD (e.g., ['2025-11-11', '2025-12-03']). Leave empty if no specific dates are mentioned."
+    )
+    start_date: Optional[str] = Field(default=None, description="The start of a date range, formatted STRICTLY as YYYY-MM-DD.")
+    end_date: Optional[str] = Field(default=None, description="The end of a date range, formatted STRICTLY as YYYY-MM-DD.")
     is_broad_query: bool = Field(
         default=False, 
         description="Set to True if the query asks for a summary, trends, or lists 'all' items over a broad category or time period (e.g., 'Summarize 2015', 'List all decisions', 'throughout the years')."
     )
     metadata_intent: Optional[Literal["LATEST_MEETING", "EARLIEST_MEETING", "COUNT_MEETINGS", "MEMBER_ATTENDANCE", "COURSE_CATALOG"]] = Field(
         default=None,
-        description="Set this ONLY if the user is asking about the database metadata directly."
+        description="Set this ONLY if the user is asking for the database metadata directly. DO NOT set this if the user is asking about what happened INSIDE a meeting or what courses were discussed."
     )
     target_person: Optional[str] = Field(default=None, description="The name of a person if asking about attendance.")
 
@@ -59,7 +62,7 @@ class QueryParserService:
         4. BROAD QUERIES: If the user asks to "summarize", find "trends", or asks for "all" of something (e.g., "Summarize all documents in 2015", "What are all the decisions"), set `is_broad_query` to true.
 
         ### DATE RULES:
-        1. SPECIFIC DATE: If a specific day is mentioned (e.g., "Nov 11, 2025" or "that day"), extract it into `specific_date`.
+        1. SPECIFIC DATES: If specific days are mentioned (e.g., "Nov 11, 2025 and Dec 3", or "that day"), extract all of them into the `specific_dates` list in strictly YYYY-MM-DD format (e.g., ['2025-11-11', '2025-12-03']).
         2. ACADEMIC YEAR: If the user mentions a range like "2024-2025", this is a school year. 
            - Set `start_date` to July 1st of the first year (e.g., 2024-07-01).
            - Set `end_date` to June 30th of the second year (e.g., 2025-06-30).
@@ -68,8 +71,10 @@ class QueryParserService:
 
         ### METADATA RULES:
         1. If the user asks about the database contents directly (e.g., "Latest meeting", "How many meetings", "Is X present"), set the `metadata_intent`.
-        2. LATEST_MEETING: Questions like "When was the last meeting?"
-        3. MEMBER_ATTENDANCE: Questions like "Was Professor Smith at the meeting?" (also extract the name into `target_person`).
+        2. LATEST_MEETING: ONLY for questions asking for the DATE of the last meeting. IF the user asks "What courses were discussed in the latest meeting?" DO NOT set this flag.
+        3. MEMBER_ATTENDANCE: ONLY use this if the user is explicitly asking "Was X present?" or "How many meetings did X attend?". 
+           - EXTREMELY IMPORTANT: If the user asks to "Summarize", "What happened", or "What was discussed" in meetings X attended, DO NOT set metadata_intent (leave it null or empty), but STILL extract the name into `target_person`.
+           - EXAMPLE: "Summary of documents where Todd Neller was present" -> metadata_intent=null, target_person="Todd Neller", is_broad_query=true.
         4. COURSE_CATALOG: Questions like "What courses are in the database?"
 
         User Query: "{query_str}"

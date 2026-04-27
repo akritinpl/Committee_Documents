@@ -28,7 +28,7 @@ function ResetPassword() {
     if (!/[A-Z]/.test(pw)) rules.push("At least one uppercase letter");
     if (!/[a-z]/.test(pw)) rules.push("At least one lowercase letter");
     if (!/[0-9]/.test(pw)) rules.push("At least one number");
-    if (!/[!@#$%^&*]/.test(pw)) rules.push("At least one special character (!@#$%^&*)");
+    if (!/[^A-Za-z0-9]/.test(pw)) rules.push("At least one special character");
     return rules;
   };
 
@@ -140,16 +140,19 @@ function ResetPassword() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+              <form onSubmit={handleSubmit} className="flex flex-col gap-5" autoComplete="on">
 
                 {/* New Password */}
                 <div className="flex flex-col gap-1.5">
-                  <label className={labelClass}>New Password</label>
+                  <label htmlFor="reset-new-password" className={labelClass}>New Password</label>
                   <input
+                    id="reset-new-password"
+                    name="new-password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter new password"
+                    autoComplete="new-password"
                     className={inputClass}
                   />
                   {password && (
@@ -173,7 +176,7 @@ function ResetPassword() {
                           { rule: /[A-Z]/.test(password), label: 'At least one uppercase letter' },
                           { rule: /[a-z]/.test(password), label: 'At least one lowercase letter' },
                           { rule: /[0-9]/.test(password), label: 'At least one number' },
-                          { rule: /[!@#$%^&*]/.test(password), label: 'At least one special character (!@#$%^&*)' },
+                          { rule: /[^A-Za-z0-9]/.test(password), label: 'At least one special character' },
                         ].map((item, i) => (
                           <li key={i} className="text-xs flex items-center gap-1.5" style={{ color: item.rule ? '#16a34a' : '#9ca3af' }}>
                             {item.rule ? '✓' : '•'} {item.label}
@@ -186,12 +189,15 @@ function ResetPassword() {
 
                 {/* Confirm Password */}
                 <div className="flex flex-col gap-1.5">
-                  <label className={labelClass}>Confirm Password</label>
+                  <label htmlFor="reset-confirm-password" className={labelClass}>Confirm Password</label>
                   <input
+                    id="reset-confirm-password"
+                    name="confirm-password"
                     type="password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter new password"
+                    autoComplete="new-password"
                     className={inputClass}
                   />
                   {errors.confirmPassword && (

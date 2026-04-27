@@ -208,8 +208,10 @@ export default function Search() {
           </button>
         </div>
         <button
+          type="button"
           onClick={handleSearch}
           disabled={loading}
+          title="Search"
           className="shrink-0 px-2 py-2.5 text-navy hover:text-G_orange transition disabled:opacity-60"
         >
           <SearchIcon />
@@ -303,11 +305,23 @@ export default function Search() {
                 <p className={cls.labelClass}>{results.length} document{results.length !== 1 ? "s" : ""}</p>
                 {totalPages > 1 && (
                   <div className="flex items-center gap-2">
-                    <button onClick={() => setPage(p => p - 1)} disabled={page === 1} className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    <button
+                      type="button"
+                      onClick={() => setPage(p => p - 1)}
+                      disabled={page === 1}
+                      title="Previous page"
+                      className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    >
                       <ChevronLeft />
                     </button>
                     <span className="text-xs text-grey font-heading">{page} / {totalPages}</span>
-                    <button onClick={() => setPage(p => p + 1)} disabled={page === totalPages} className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    <button
+                      type="button"
+                      onClick={() => setPage(p => p + 1)}
+                      disabled={page === totalPages}
+                      title="Next page"
+                      className="p-1 rounded text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    >
                       <ChevronRight />
                     </button>
                   </div>
@@ -425,11 +439,23 @@ export default function Search() {
 
           {totalPages > 1 && (
             <div className="shrink-0 flex items-center justify-between pt-3 border-t border-silver mt-2">
-              <button onClick={() => setPage(p => p - 1)} disabled={page === 1} className="p-1.5 rounded-lg text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
+              <button
+                type="button"
+                onClick={() => setPage(p => p - 1)}
+                disabled={page === 1}
+                title="Previous page"
+                className="p-1.5 rounded-lg text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition"
+              >
                 <ChevronLeft />
               </button>
               <span className="text-xs text-grey font-heading">{page} / {totalPages}</span>
-              <button onClick={() => setPage(p => p + 1)} disabled={page === totalPages} className="p-1.5 rounded-lg text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition">
+              <button
+                type="button"
+                onClick={() => setPage(p => p + 1)}
+                disabled={page === totalPages}
+                title="Next page"
+                className="p-1.5 rounded-lg text-navy hover:bg-alabaster disabled:opacity-40 disabled:cursor-not-allowed transition"
+              >
                 <ChevronRight />
               </button>
             </div>
@@ -439,6 +465,7 @@ export default function Search() {
         {/* Drag handle */}
         <div
           onPointerDown={handleDragStart}
+          title="Drag to resize panels"
           className="w-2 mx-2 shrink-0 flex items-center justify-center cursor-col-resize group"
         >
           <div className="w-0.5 h-12 rounded-full bg-silver group-hover:bg-G_orange transition" />

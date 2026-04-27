@@ -133,7 +133,7 @@ function Signup() {
     if (!/[A-Z]/.test(pw)) rules.push('At least one uppercase letter');
     if (!/[a-z]/.test(pw)) rules.push('At least one lowercase letter');
     if (!/[0-9]/.test(pw)) rules.push('At least one number');
-    if (!/[!@#$%^&*]/.test(pw)) rules.push('At least one special character (!@#$%^&*)');
+    if (!/[^A-Za-z0-9]/.test(pw)) rules.push('At least one special character');
     return rules;
   };
 
@@ -219,14 +219,17 @@ function Signup() {
               <h2 className="text-2xl font-bold text-navy mb-1">Create an account</h2>
               <p className="text-sm text-grey mb-8">Enter your Gettysburg email to get started.</p>
 
-              <form onSubmit={handleRequestOtp} className="flex flex-col gap-5">
+              <form onSubmit={handleRequestOtp} className="flex flex-col gap-5" autoComplete="on">
                 <div className="flex flex-col gap-1.5">
-                  <label className={cls.labelClass}>Gettysburg Email</label>
+                  <label htmlFor="signup-email" className={cls.labelClass}>Gettysburg Email</label>
                   <input
+                    id="signup-email"
+                    name="email"
                     type="email"
                     value={signupEmail}
                     onChange={e => setSignupEmail(e.target.value)}
                     placeholder="you@gettysburg.edu"
+                    autoComplete="email"
                     className={cls.inputClass}
                   />
                 </div>
@@ -264,6 +267,7 @@ function Signup() {
                       value={digit}
                       onChange={e => handleOtpChange(e.target.value, i)}
                       onKeyDown={e => handleOtpKeyDown(e, i)}
+                      autoComplete={i === 0 ? "one-time-code" : "off"}
                       className={`otp-input ${digit ? 'filled' : ''}`}
                     />
                   ))}
@@ -307,17 +311,20 @@ function Signup() {
               <h2 className="text-2xl font-bold text-navy mb-1">Complete your profile</h2>
               <p className="text-sm text-grey mb-8">Almost there! Just a few more details.</p>
 
-              <form onSubmit={handleDetailsSubmit} className="flex flex-col gap-4">
+              <form onSubmit={handleDetailsSubmit} className="flex flex-col gap-4" autoComplete="on">
 
                 {/* First / Last name */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <label className={cls.labelClass}>First Name</label>
+                    <label htmlFor="signup-given-name" className={cls.labelClass}>First Name</label>
                     <input
+                      id="signup-given-name"
+                      name="given-name"
                       type="text"
                       value={details.firstName}
                       onChange={e => setDetails({ ...details, firstName: e.target.value })}
                       placeholder="Jane"
+                      autoComplete="given-name"
                       className={cls.inputClass}
                     />
                     {detailErrors.firstName && (
@@ -325,12 +332,15 @@ function Signup() {
                     )}
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className={cls.labelClass}>Last Name</label>
+                    <label htmlFor="signup-family-name" className={cls.labelClass}>Last Name</label>
                     <input
+                      id="signup-family-name"
+                      name="family-name"
                       type="text"
                       value={details.lastName}
                       onChange={e => setDetails({ ...details, lastName: e.target.value })}
                       placeholder="Doe"
+                      autoComplete="family-name"
                       className={cls.inputClass}
                     />
                     {detailErrors.lastName && (
@@ -341,12 +351,15 @@ function Signup() {
 
                 {/* Password */}
                 <div className="flex flex-col gap-1.5">
-                  <label className={cls.labelClass}>Password</label>
+                  <label htmlFor="signup-new-password" className={cls.labelClass}>Password</label>
                   <input
+                    id="signup-new-password"
+                    name="new-password"
                     type="password"
                     value={details.password}
                     onChange={e => setDetails({ ...details, password: e.target.value })}
                     placeholder="Create a password"
+                    autoComplete="new-password"
                     className={cls.inputClass}
                   />
                   {details.password && (
@@ -373,7 +386,7 @@ function Signup() {
                           { rule: /[A-Z]/.test(details.password),       label: 'At least one uppercase letter' },
                           { rule: /[a-z]/.test(details.password),       label: 'At least one lowercase letter' },
                           { rule: /[0-9]/.test(details.password),       label: 'At least one number' },
-                          { rule: /[!@#$%^&*]/.test(details.password),  label: 'At least one special character (!@#$%^&*)' },
+                          { rule: /[^A-Za-z0-9]/.test(details.password),  label: 'At least one special character' },
                         ].map((item, i) => (
                           <li
                             key={i}
@@ -390,12 +403,15 @@ function Signup() {
 
                 {/* Confirm password */}
                 <div className="flex flex-col gap-1.5">
-                  <label className={cls.labelClass}>Confirm Password</label>
+                  <label htmlFor="signup-confirm-password" className={cls.labelClass}>Confirm Password</label>
                   <input
+                    id="signup-confirm-password"
+                    name="confirm-password"
                     type="password"
                     value={details.confirmPassword}
                     onChange={e => setDetails({ ...details, confirmPassword: e.target.value })}
                     placeholder="Re-enter your password"
+                    autoComplete="new-password"
                     className={cls.inputClass}
                   />
                   {detailErrors.confirmPassword && (
