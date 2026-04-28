@@ -320,6 +320,7 @@ def cost_overview_view(request):
             "completion_tokens": item["completion_tokens"] or 0,
             "total_tokens": item["total_tokens"] or 0,
             "spend_usd": item["spend_usd"] or 0.0,
+            "avg_cost_per_query_usd": ((item["spend_usd"] or 0.0) / item["queries"]) if item["queries"] else 0.0,
         }
         for item in by_model_raw
     ]

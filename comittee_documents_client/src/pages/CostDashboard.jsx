@@ -6,6 +6,14 @@ function formatUsd(value) {
   return `$${(value || 0).toFixed(6)}`;
 }
 
+function avgCostPerQuery(row) {
+  if (typeof row?.avg_cost_per_query_usd === "number") return row.avg_cost_per_query_usd;
+  const spend = Number(row?.spend_usd ?? 0);
+  const queries = Number(row?.queries ?? 0);
+  if (!queries) return 0;
+  return spend / queries;
+}
+
 export default function CostDashboard() {
   const { token } = useAuth();
   const [data, setData] = useState(null);
@@ -196,7 +204,7 @@ export default function CostDashboard() {
           <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
             <p className="text-xs uppercase text-blue-700">Top Cost Model</p>
             <p className="text-sm font-semibold text-navy">{topModel?.model_name || "No data"}</p>
-            <p className="text-xs text-blue-800">{topModel ? formatUsd(topModel.spend_usd) : "--"}</p>
+            <p className="text-sm font-bold text-G_orange">{topModel ? formatUsd(topModel.spend_usd) : "--"}</p>
           </div>
         </div>
 
@@ -210,6 +218,7 @@ export default function CostDashboard() {
                   <th className="px-3 py-2">Prompt Tokens</th>
                   <th className="px-3 py-2">Completion Tokens</th>
                   <th className="px-3 py-2">Total Tokens</th>
+                  <th className="px-3 py-2">Avg Cost / Query (USD)</th>
                   <th className="px-3 py-2">Total Cost (USD)</th>
                 </tr>
               </thead>
@@ -220,12 +229,13 @@ export default function CostDashboard() {
                     <td className="px-3 py-2">{row.prompt_tokens ?? 0}</td>
                     <td className="px-3 py-2">{row.completion_tokens ?? 0}</td>
                     <td className="px-3 py-2">{row.total_tokens ?? 0}</td>
+                    <td className="px-3 py-2">{formatUsd(avgCostPerQuery(row))}</td>
                     <td className="px-3 py-2">{formatUsd(row.spend_usd ?? 0)}</td>
                   </tr>
                 ))}
                 {(!data?.by_model || data.by_model.length === 0) && (
                   <tr>
-                    <td className="px-3 py-3 text-sm text-gray-500" colSpan={5}>
+                    <td className="px-3 py-3 text-sm text-gray-500" colSpan={6}>
                       No model data yet. Run test queries to populate costs.
                     </td>
                   </tr>
@@ -271,6 +281,7 @@ export default function CostDashboard() {
                       <th className="px-3 py-2">Prompt Tokens</th>
                       <th className="px-3 py-2">Completion Tokens</th>
                       <th className="px-3 py-2">Total Tokens</th>
+                      <th className="px-3 py-2">Avg Cost / Query (USD)</th>
                       <th className="px-3 py-2">Total Cost (USD)</th>
                     </tr>
                   </thead>
@@ -282,6 +293,7 @@ export default function CostDashboard() {
                         <td className="px-3 py-2">{row.prompt_tokens ?? 0}</td>
                         <td className="px-3 py-2">{row.completion_tokens ?? 0}</td>
                         <td className="px-3 py-2">{row.total_tokens ?? 0}</td>
+                        <td className="px-3 py-2">{formatUsd(avgCostPerQuery(row))}</td>
                         <td className="px-3 py-2">{formatUsd(row.spend_usd ?? 0)}</td>
                       </tr>
                     ))}
