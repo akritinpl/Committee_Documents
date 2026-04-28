@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
+import { MdCalculate } from "react-icons/md";
 import {
   FiChevronLeft,
   FiChevronRight,
@@ -127,14 +128,29 @@ function SidebarLayout({ children, title, subtitle }) {
         {/* Auth action */}
         <div className="px-4 py-4 border-t border-navy">
           {user ? (
-            <button
-              type="button"
-              className={cls.btnPrimary}
-              onClick={logout}
-              title={isCollapsed ? "Log out" : undefined}
-            >
-              {isCollapsed ? <FiLogOut className="inline-block w-5 h-5" /> : "Logout"}
-            </button>
+            <>
+              {isStaff && (
+                <NavLink
+                  to="/costs"
+                  className={`mb-2 flex items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                    isCollapsed
+                      ? "text-cornflower hover:bg-navy hover:text-white"
+                      : "text-cornflower hover:bg-navy hover:text-white"
+                  }`}
+                  title={isCollapsed ? "Cost Estimator" : undefined}
+                >
+                  {isCollapsed ? <MdCalculate size={20} className="inline-block shrink-0" /> : "Cost Estimator"}
+                </NavLink>
+              )}
+              <button
+                type="button"
+                className={cls.btnPrimary}
+                onClick={logout}
+                title={isCollapsed ? "Log out" : undefined}
+              >
+                {isCollapsed ? <FiLogOut className="inline-block w-5 h-5" /> : "Logout"}
+              </button>
+            </>
           ) : (
             <NavLink to="/login" className={cls.btnPrimary} title={isCollapsed ? "Log in" : undefined}>
               {isCollapsed ? <FiLogIn className="inline-block w-5 h-5" /> : "Login"}

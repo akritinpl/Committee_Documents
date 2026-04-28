@@ -18,6 +18,7 @@ export function AuthProvider({ children }) {
 
   const [token, setToken] = useState(null);
   const [isStaff, setIsStaff] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const refreshTimeoutId = useRef(null);
 
   const clearRefreshTimer = () => {
@@ -101,23 +102,32 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
-    // On first load, if we have a stored user, try to get a fresh access token
-    // using the HttpOnly refresh cookie. This makes login persistent.
-    const stored = (() => {
-      try {
-        const raw = localStorage.getItem('user');
-        return raw ? JSON.parse(raw) : null;
-      } catch {
-        return null;
-      }
-    })();
+    let cancelled = false;
 
-    if (stored) {
-      setUser(stored);
-      refreshAccessToken();
-    }
+    const bootstrapAuth = async () => {
+      // On first load, if we have a stored user, try to get a fresh access token
+      // using the HttpOnly refresh cookie. This makes login persistent.
+      const stored = (() => {
+        try {
+          const raw = localStorage.getItem('user');
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      })();
+
+      if (stored) {
+        setUser(stored);
+        await refreshAccessToken();
+      }
+
+      if (!cancelled) setAuthReady(true);
+    };
+
+    bootstrapAuth();
 
     return () => {
+      cancelled = true;
       clearRefreshTimer();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +148,7 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   return (
-    <AuthContext.Provider value={{ user, token, isStaff, login, logout }}>
+    <AuthContext.Provider value={{ user, token, isStaff, authReady, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

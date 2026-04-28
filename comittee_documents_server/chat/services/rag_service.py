@@ -125,7 +125,7 @@ class RAGService:
         except Exception:
             return user_query
 
-    def generate_answer(self, user_query: str, chat_history: list = None):
+    def generate_answer(self, user_query: str, chat_history: list = None, answer_model: str = None):
         """Retrieves chunks and generates an LLM answer with strict citations.
 
         chat_history: list of {"role": "user"|"assistant", "content": str} from prior turns.
@@ -146,7 +146,13 @@ class RAGService:
             if metadata_answer:
                 return {
                     "answer": metadata_answer,
-                    "sources": []
+                    "sources": [],
+                    "model_name": "",
+                    "usage": {
+                        "prompt_tokens": 0,
+                        "completion_tokens": 0,
+                        "total_tokens": 0,
+                    },
                 }
             
         # Retrieve the top chunks using the contextualized query
@@ -157,7 +163,13 @@ class RAGService:
         if not chunks:
             return {
                 "answer": "I couldn't find any information regarding that in the committee minutes.",
-                "sources": []
+                "sources": [],
+                "model_name": "",
+                "usage": {
+                    "prompt_tokens": 0,
+                    "completion_tokens": 0,
+                    "total_tokens": 0,
+                },
             }
 
         # Format Context and Tracking Sources
@@ -211,12 +223,19 @@ class RAGService:
         messages.append({"role": "user", "content": user_query})
 
         try:
+            selected_model = answer_model or os.environ.get("OPEN_ROUTER_THINKING_MODEL_2")
             response = self.llm_client.chat.completions.create(
-                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_2"),
+                model=selected_model,
                 messages=messages,
                 temperature=0.3
             )
             answer = response.choices[0].message.content
+            usage = response.usage
+            usage_data = {
+                "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
+                "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
+                "total_tokens": getattr(usage, "total_tokens", 0) or 0,
+            }
 
             bracket_contents = re.findall(r'\[(.*?)\]', answer)
             cited_ids = set()
@@ -228,7 +247,9 @@ class RAGService:
 
             return {
                 "answer": answer,
-                "sources": used_sources
+                "sources": used_sources,
+                "model_name": getattr(response, "model", selected_model or ""),
+                "usage": usage_data,
             }
         except Exception as e:
             raise Exception(f"LLM Generation failed: {e}")

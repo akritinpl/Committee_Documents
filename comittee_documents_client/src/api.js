@@ -142,6 +142,47 @@ const api = {
     return handleResponse(response);
   },
 
+  getCostOverview: async (token, filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.model) params.set("model", filters.model);
+    if (filters.size) params.set("size", filters.size);
+    if (filters.runId) params.set("run_id", filters.runId);
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+    const response = await fetch(`${CHAT_URL}/costs/overview/${suffix}`, {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",
+      cache: "no-store",
+    });
+    return handleResponse(response);
+  },
+
+  runCostTests: async (token, model = "", queries = []) => {
+    const response = await fetch(`${CHAT_URL}/costs/run-tests/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ model, queries }),
+      credentials: "include",
+    });
+    return handleResponse(response);
+  },
+
+  downloadCostCsv: async (token) => {
+    const response = await fetch(`${CHAT_URL}/costs/export/csv/`, {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      throw { response: { data, status: response.status } };
+    }
+    return response.blob();
+  },
+
   checkOnCampus: async() => {
     const res = await fetch(`${BASE_URL}/checkip/`, {
       method: "GET",
