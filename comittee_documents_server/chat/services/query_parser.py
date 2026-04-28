@@ -30,7 +30,7 @@ class QueryFilters(BaseModel):
         default=False, 
         description="Set to True if the query asks for a summary, trends, or lists 'all' items over a broad category or time period (e.g., 'Summarize 2015', 'List all decisions', 'throughout the years')."
     )
-    metadata_intent: Optional[Literal["LATEST_MEETING", "EARLIEST_MEETING", "COUNT_MEETINGS", "MEMBER_ATTENDANCE", "COURSE_CATALOG"]] = Field(
+    metadata_intent: Optional[Literal["LATEST_MEETING", "EARLIEST_MEETING", "COUNT_MEETINGS", "MEMBER_ATTENDANCE"]] = Field(
         default=None,
         description="Set this ONLY if the user is asking for the database metadata directly. DO NOT set this if the user is asking about what happened INSIDE a meeting or what courses were discussed."
     )
@@ -75,7 +75,6 @@ class QueryParserService:
         3. MEMBER_ATTENDANCE: ONLY use this if the user is explicitly asking "Was X present?" or "How many meetings did X attend?". 
            - EXTREMELY IMPORTANT: If the user asks to "Summarize", "What happened", or "What was discussed" in meetings X attended, DO NOT set metadata_intent (leave it null or empty), but STILL extract the name into `target_person`.
            - EXAMPLE: "Summary of documents where Todd Neller was present" -> metadata_intent=null, target_person="Todd Neller", is_broad_query=true.
-        4. COURSE_CATALOG: Questions like "What courses are in the database?"
 
         User Query: "{query_str}"
         """
