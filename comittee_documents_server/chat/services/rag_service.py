@@ -196,7 +196,9 @@ class RAGService:
         
         3. SYNTHESIS & SUMMARIZATION: If the user asks for a summary, main trends, or overarching decisions, you ARE ALLOWED and ENCOURAGED to synthesize information across multiple sources to identify themes. You do not need to find an exact sentence stating the "trend"; deduce it logically from the provided text.
         
-        Do not use external knowledge. If the context does not contain the answer, say "I cannot answer this based on the provided documents. Also, include in which document the question answer was present"
+        4. OUT OF DOMAIN QUERIES: If the user's question is completely unrelated to university committees, curriculum, or the provided documents (e.g., "Who are you?", "What AI model are you?", or general knowledge questions), DO NOT explain what is in the documents. Reply EXACTLY and ONLY with: "This chatbot is designed exclusively to answer questions related to the APPC minutes and its contents. I cannot assist with unrelated topics."
+        
+        5. PARTIAL OR MISSING INFORMATION: If the exact answer to the user's relevant question is not in the provided context, state that clearly (e.g., "The provided documents do not state exactly when X happened..."). However, you SHOULD then summarize any closely related information found in the context that might still be helpful to the user.
 
         Context:
         {context_block}
