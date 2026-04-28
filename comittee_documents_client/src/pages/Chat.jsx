@@ -73,13 +73,13 @@ export default function Chat() {
     }
 
     const step =
-      fullText.length > 1600 ? 4 :
-      fullText.length > 900 ? 3 :
-      fullText.length > 500 ? 2 : 1;
+      fullText.length > 1600 ? 8 :
+        fullText.length > 900 ? 6 :
+          fullText.length > 500 ? 4 : 2;
 
     const timer = setTimeout(() => {
       setAnimatedChars((prev) => Math.min(prev + step, fullText.length));
-    }, 24);
+    }, 10);
 
     return () => clearTimeout(timer);
   }, [animatingIndex, animatedChars, messages]);
@@ -333,79 +333,78 @@ export default function Chat() {
                         : msg.content;
 
                   return (
-                <div
-                  key={index}
-                  className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[85%] p-5 rounded-xl shadow-sm text-sm ${msg.role === "user"
-                      ? "bg-blue-50 text-blue-950 border border-blue-100"
-                      : "bg-white text-gray-700 border border-gray-200"
-                      }`}
-                  >
-                    {/* Render Markdown Content */}
-                    <div className={`max-w-none ${
-                      msg.role === "user"
-                        ? "text-[1rem] leading-7"
-                        : "prose prose-sm max-w-none prose-p:leading-relaxed prose-a:text-G_orange prose-table:w-full prose-table:border-collapse prose-table:border prose-table:border-silver prose-th:border prose-th:border-silver prose-th:bg-alabaster prose-th:text-navy prose-th:p-3 prose-td:border prose-td:border-silver prose-td:p-3 prose-td:align-top"
-                    }`}>
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        rehypePlugins={[rehypeRaw]}
-                        components={{
-                          h1: ({ children }) => (
-                            <h2 className="text-xl font-bold text-navy mt-4 mb-2">{children}</h2>
-                          ),
-                          h2: ({ children }) => (
-                            <h2 className="text-lg font-bold text-navy mt-4 mb-2">{children}</h2>
-                          ),
-                          h3: ({ children }) => (
-                            <h3 className="text-base font-semibold text-navy mt-3 mb-2">{children}</h3>
-                          ),
-                          ul: ({ children }) => (
-                            <ul className="list-disc pl-6 my-3 space-y-2">{children}</ul>
-                          ),
-                          ol: ({ children }) => (
-                            <ol className="list-decimal pl-6 my-3 space-y-2">{children}</ol>
-                          ),
-                          li: ({ children }) => (
-                            <li className="leading-7">{children}</li>
-                          ),
-                          a: ({ href, children }) => {
-                            const citeMatch = href?.match(/^#cite-(\d+)$/);
-                            if (citeMatch) {
-                              const num = parseInt(citeMatch[1]);
-                              const source = msg.sources?.find(s => s.id === num);
-                              if (source) {
-                                return (
-                                  <span className="relative group inline-block">
-                                    <a
-                                      href={source.file_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-G_orange font-semibold text-xs align-super no-underline hover:text-orange-600"
-                                    >
-                                      [{num}]
-                                    </a>
-                                    <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 bg-gray-800 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none z-10 transition-opacity">
-                                      {source.filename}
-                                    </span>
-                                  </span>
-                                );
-                              }
-                              return <sup>[{num}]</sup>;
-                            }
-                            return <a href={href} target="_blank" rel="noopener noreferrer" className="text-G_orange hover:underline">{children}</a>;
-                          }
-                        }}
+                    <div
+                      key={index}
+                      className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[85%] p-5 rounded-xl shadow-sm text-sm ${msg.role === "user"
+                          ? "bg-blue-50 text-blue-950 border border-blue-100"
+                          : "bg-white text-gray-700 border border-gray-200"
+                          }`}
                       >
-                        {preprocessCitations(
-                          renderedContent
-                        )}
-                      </ReactMarkdown>
+                        {/* Render Markdown Content */}
+                        <div className={`max-w-none overflow-x-auto ${msg.role === "user"
+                          ? "text-[1rem] leading-7"
+                          : "prose prose-base max-w-none prose-p:leading-relaxed prose-a:text-G_orange prose-table:w-full prose-table:border-collapse prose-table:border prose-table:border-black prose-th:border prose-th:border-black prose-th:bg-alabaster prose-th:text-navy prose-th:text-base prose-th:p-3 prose-td:border prose-td:border-black prose-td:text-base prose-td:p-3 prose-td:align-top"
+                          }`}>
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            rehypePlugins={[rehypeRaw]}
+                            components={{
+                              h1: ({ children }) => (
+                                <h2 className="text-xl font-bold text-navy mt-4 mb-2">{children}</h2>
+                              ),
+                              h2: ({ children }) => (
+                                <h2 className="text-lg font-bold text-navy mt-4 mb-2">{children}</h2>
+                              ),
+                              h3: ({ children }) => (
+                                <h3 className="text-base font-semibold text-navy mt-3 mb-2">{children}</h3>
+                              ),
+                              ul: ({ children }) => (
+                                <ul className="list-disc pl-6 my-3 space-y-2">{children}</ul>
+                              ),
+                              ol: ({ children }) => (
+                                <ol className="list-decimal pl-6 my-3 space-y-2">{children}</ol>
+                              ),
+                              li: ({ children }) => (
+                                <li className="leading-7">{children}</li>
+                              ),
+                              a: ({ href, children }) => {
+                                const citeMatch = href?.match(/^#cite-(\d+)$/);
+                                if (citeMatch) {
+                                  const num = parseInt(citeMatch[1]);
+                                  const source = msg.sources?.find(s => s.id === num);
+                                  if (source) {
+                                    return (
+                                      <span className="relative group inline-block">
+                                        <a
+                                          href={source.file_url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-G_orange font-semibold text-xs align-super no-underline hover:text-orange-600"
+                                        >
+                                          [{num}]
+                                        </a>
+                                        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 bg-gray-800 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none z-10 transition-opacity">
+                                          {source.filename}
+                                        </span>
+                                      </span>
+                                    );
+                                  }
+                                  return <sup>[{num}]</sup>;
+                                }
+                                return <a href={href} target="_blank" rel="noopener noreferrer" className="text-G_orange hover:underline">{children}</a>;
+                              }
+                            }}
+                          >
+                            {preprocessCitations(
+                              renderedContent
+                            )}
+                          </ReactMarkdown>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
                   );
                 })()
               ))
