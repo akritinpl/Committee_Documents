@@ -27,3 +27,25 @@ class Message(models.Model):
         return f"{self.role} @ {self.timestamp}"
 
 
+class QueryCostRecord(models.Model):
+    record_id = models.UUIDField(default=uuid.uuid4, primary_key=True, unique=True, editable=False)
+    test_run_id = models.UUIDField(null=True, blank=True)
+    user_id = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='query_cost_records', null=False)
+    session_id = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='cost_records', null=False)
+    query_text = models.TextField()
+    query_size = models.CharField(max_length=10, default='small')
+    model_name = models.CharField(max_length=200, blank=True)
+    requested_model = models.CharField(max_length=200, blank=True)
+    prompt_tokens = models.IntegerField(default=0)
+    completion_tokens = models.IntegerField(default=0)
+    total_tokens = models.IntegerField(default=0)
+    prompt_price_per_token = models.FloatField(null=True, blank=True)
+    completion_price_per_token = models.FloatField(null=True, blank=True)
+    prompt_cost_usd = models.FloatField(default=0.0)
+    completion_cost_usd = models.FloatField(default=0.0)
+    total_cost_usd = models.FloatField(default=0.0)
+    has_complete_pricing = models.BooleanField(default=False)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.model_name or 'unknown-model'} cost={self.total_cost_usd:.6f}"
