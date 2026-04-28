@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import api from "../api";
 import { useAuth } from "../context/AuthContext";
+import { useChatWorkspace } from "../context/ChatWorkspaceContext";
 
 
 
@@ -17,24 +18,24 @@ function preprocessCitations(content) {
 
 
 export default function Chat() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const navigate = useNavigate();
-  const { token } = useAuth();
-  const [messages, setMessages] = useState([]);
+  const {
+    sessionId,
+    setSessionId,
+    messages,
+    setMessages,
+    loadSessions,
+    abortControllerRef,
+    sessionSwitchEpoch,
+  } = useChatWorkspace();
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [sessionId, setSessionId] = useState(null);
-  const [sessions, setSessions] = useState([]);
-  const [editingId, setEditingId] = useState(null);
-  const [editingTitle, setEditingTitle] = useState("");
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [pendingAnimateNextAi, setPendingAnimateNextAi] = useState(false);
   const [animatingIndex, setAnimatingIndex] = useState(null);
   const [animatedChars, setAnimatedChars] = useState(0);
 
   const messagesEndRef = useRef(null);
-  const editInputRef = useRef(null);
-  const abortControllerRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -84,92 +85,14 @@ export default function Chat() {
     return () => clearTimeout(timer);
   }, [animatingIndex, animatedChars, messages]);
 
-  // Load sessions whenever the token becomes available
+  // Sidebar / workspace switched session (or New chat) — stop send spinner and typewriter.
   useEffect(() => {
-    if (token) loadSessions();
-  }, [token]);
-
-  // Reset chat state on mount
-  useEffect(() => {
-    handleNewChat();
-  }, []);
-
-  // Focus the rename input when it appears
-  useEffect(() => {
-    if (editingId) editInputRef.current?.focus();
-  }, [editingId]);
-
-  const loadSessions = async () => {
-    try {
-      const { data } = await api.getSessions(token);
-      setSessions(data);
-    } catch (error) {
-      console.error("Failed to load sessions:", error);
-    }
-  };
-
-  const handleNewChat = () => {
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
     setIsLoading(false);
     setPendingAnimateNextAi(false);
     setAnimatingIndex(null);
     setAnimatedChars(0);
-    setMessages([]);
     setInputValue("");
-    setSessionId(null);
-  };
-
-  const handleDeleteSession = async () => {
-    const id = confirmDeleteId;
-    setConfirmDeleteId(null);
-    try {
-      await api.deleteSession(id, token);
-      setSessions((prev) => prev.filter((s) => s.session_id !== id));
-      if (id === sessionId) handleNewChat();
-    } catch (error) {
-      console.error("Failed to delete session:", error);
-    }
-  };
-
-  const handleSelectSession = async (id) => {
-    if (id === sessionId) return;
-    abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
-    setIsLoading(false);
-    setPendingAnimateNextAi(false);
-    setAnimatingIndex(null);
-    setAnimatedChars(0);
-    setMessages([]);
-    setInputValue("");
-    setSessionId(id);
-    try {
-      const { data } = await api.getSessionMessages(id, token);
-      setMessages(data);
-    } catch (error) {
-      console.error("Failed to load session messages:", error);
-    }
-  };
-
-  const handleStartRename = (session) => {
-    setEditingId(session.session_id);
-    setEditingTitle(session.title);
-  };
-
-  const handleRename = async (id) => {
-    const title = editingTitle.trim();
-    if (!title) { setEditingId(null); return; }
-    try {
-      await api.renameSession(id, title, token);
-      setSessions((prev) =>
-        prev.map((s) => s.session_id === id ? { ...s, title } : s)
-      );
-    } catch (error) {
-      console.error("Failed to rename session:", error);
-    } finally {
-      setEditingId(null);
-    }
-  };
+  }, [sessionSwitchEpoch]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -237,70 +160,9 @@ export default function Chat() {
   }
 
   return (
-    <>
-      <div className="w-full flex-1 h-[calc(100vh-3rem)] min-h-0 flex gap-4 overflow-hidden">
-
-        {/* Sessions Sidebar */}
-        {sessions.length > 0 && (
-          <aside className="w-64 shrink-0 flex flex-col">
-            <div className="px-1 pt-[17px] pb-3 flex items-center justify-between">
-              <span className="text-xs font-semibold text-grey uppercase tracking-wider">Previous chats</span>
-              <button
-                onClick={handleNewChat}
-                className="px-3 py-1 text-xs font-semibold rounded-lg border border-G_orange text-G_orange bg-white hover:bg-orange-200 hover:text-orange-400 transition-colors"
-              >
-                New chat
-              </button>
-            </div>
-            <ul className="flex-1 overflow-y-auto space-y-0.5">
-              {sessions.map((s) => {
-                const isActive = s.session_id === sessionId;
-                return (
-                  <li key={s.session_id} className="group">
-                    {editingId === s.session_id ? (
-                      <input
-                        ref={editInputRef}
-                        value={editingTitle}
-                        onChange={(e) => setEditingTitle(e.target.value)}
-                        onBlur={() => handleRename(s.session_id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleRename(s.session_id);
-                          if (e.key === "Escape") setEditingId(null);
-                        }}
-                        className="w-full px-3 py-2.5 text-sm text-navy bg-white rounded-lg outline-none border border-orange-300 shadow-sm"
-                      />
-                    ) : (
-                      <div className={`flex items-center gap-2 rounded-lg px-2 py-2 transition-colors overflow-hidden ${isActive ? "bg-white shadow-sm border-l-2 border-G_orange" : "hover:bg-white border-l-2 border-transparent"
-                        }`}>
-                        <button
-                          onClick={() => handleSelectSession(s.session_id)}
-                          onDoubleClick={() => handleStartRename(s)}
-                          className={`flex-1 min-w-0 text-left text-sm line-clamp-2 transition-colors ${isActive ? "text-navy font-medium" : "text-grey group-hover:text-navy"
-                            }`}
-                          title={`${s.title}\nDouble-click to rename`}
-                        >
-                          {s.title}
-                        </button>
-                        <button
-                          onClick={() => setConfirmDeleteId(s.session_id)}
-                          title="Delete chat"
-                          className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded text-silver hover:text-red-500"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                          </svg>
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
-        )}
-
-        {/* Main Chat Area */}
-        <section className="flex-1 min-h-0 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+    <div className="flex h-[calc(100vh-3rem)] min-h-0 w-full flex-1 overflow-hidden">
+        {/* Main Chat Area — full width */}
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
           <div className="px-5 py-4 border-b border-gray-100 bg-white z-10 shrink-0">
             <p className="text-sm text-gray-500">
               Start a conversation with the chatbot to get answers from
@@ -469,30 +331,5 @@ export default function Chat() {
           </form>
         </section>
       </div>
-
-      {/* Delete confirmation modal */}
-      {confirmDeleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-          <div className="bg-white rounded-xl shadow-lg p-6 w-80 flex flex-col gap-4">
-            <p className="text-sm text-navy font-bold">Delete this chat?</p>
-            <p className="text-xs text-grey">This conversation will be permanently removed.</p>
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setConfirmDeleteId(null)}
-                className="px-4 py-2 text-sm rounded-lg border border-silver text-grey hover:bg-alabaster transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteSession}
-                className="px-4 py-2 text-sm rounded-lg bg-G_orange hover:bg-red-600 text-white transition-colors"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
   );
 }

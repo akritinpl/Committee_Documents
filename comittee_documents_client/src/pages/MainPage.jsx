@@ -1,5 +1,8 @@
 import { Outlet, Navigate } from "react-router-dom";
+import ChatSidebarNavPortal from "../components/ChatSidebarNavPortal";
 import { useAuth } from "../context/AuthContext";
+import { ChatSidebarProvider } from "../context/ChatSidebarContext";
+import { ChatWorkspaceProvider } from "../context/ChatWorkspaceContext";
 import SidebarLayout from "../components/SidebarLayout";
 
 export default function MainPage({ onCampus }) {
@@ -10,8 +13,13 @@ export default function MainPage({ onCampus }) {
   }
 
   return (
-    <SidebarLayout>
-      <Outlet />
-    </SidebarLayout>
+    <ChatSidebarProvider>
+      <ChatWorkspaceProvider>
+        <ChatSidebarNavPortal />
+        <SidebarLayout>
+          <Outlet />
+        </SidebarLayout>
+      </ChatWorkspaceProvider>
+    </ChatSidebarProvider>
   );
 }
