@@ -101,10 +101,11 @@ const api = {
   },
 
   getSessions: async (token) => {
-    const response = await fetch(`${CHAT_URL}/sessions/`, {
+    const response = await fetch(`${CHAT_URL}/sessions/?_=${Date.now()}`, {
       method: 'GET',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
-      credentials: 'include'
+      credentials: 'include',
+      cache: 'no-store',
     });
     return handleResponse(response);
   },

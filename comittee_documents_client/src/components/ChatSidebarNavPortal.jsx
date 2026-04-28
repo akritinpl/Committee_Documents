@@ -89,7 +89,7 @@ export default function ChatSidebarNavPortal() {
           aria-label={chatHistoryOpen ? "Collapse recent chats" : "Expand recent chats"}
         >
           <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-cornflower/80">
-            Recents
+            Recents ({sessions.length})
           </span>
           {chatHistoryOpen ? (
             <FiChevronUp className="h-4 w-4 shrink-0 text-cornflower/90" aria-hidden />
@@ -101,7 +101,7 @@ export default function ChatSidebarNavPortal() {
         {chatHistoryOpen && (
           <div
             id="chat-sidebar-history"
-            className="flex min-h-0 flex-1 flex-col overflow-hidden pt-1"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-1 pb-3"
           >
             {!user ? (
               <p className="px-1 text-xs leading-relaxed text-cornflower/90">
@@ -112,7 +112,7 @@ export default function ChatSidebarNavPortal() {
                 No conversations yet. Use New chat to begin.
               </p>
             ) : (
-              <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-0.5 pb-1">
+              <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden pr-0.5 pb-2">
                 {sessions.map((s) => {
                   const isActive = s.session_id === sessionId;
                   return (

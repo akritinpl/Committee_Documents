@@ -34,6 +34,7 @@ export default function Chat() {
   const [pendingAnimateNextAi, setPendingAnimateNextAi] = useState(false);
   const [animatingIndex, setAnimatingIndex] = useState(null);
   const [animatedChars, setAnimatedChars] = useState(0);
+  const isTypingAnimationActive = pendingAnimateNextAi || animatingIndex !== null;
 
   const messagesEndRef = useRef(null);
 
@@ -96,7 +97,7 @@ export default function Chat() {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!inputValue.trim() || isLoading) return;
+    if (!inputValue.trim() || isLoading || isTypingAnimationActive) return;
 
     const isNewSession = !sessionId;
     const userMessage = { role: "user", content: inputValue };
@@ -209,7 +210,7 @@ export default function Chat() {
                     <div className={`max-w-none ${
                       msg.role === "user"
                         ? "text-[1rem] leading-7"
-                        : "prose prose-sm max-w-none prose-p:leading-relaxed prose-a:text-G_orange prose-table:w-full prose-table:border-collapse prose-table:border prose-table:border-silver prose-th:border prose-th:border-silver prose-th:bg-alabaster prose-th:text-navy prose-th:p-3 prose-td:border prose-td:border-silver prose-td:p-3 prose-td:align-top"
+                        : "prose prose-base max-w-none prose-p:leading-relaxed prose-a:text-G_orange prose-table:w-full prose-table:border-collapse prose-table:border prose-table:border-silver prose-th:border prose-th:border-silver prose-th:bg-alabaster prose-th:text-navy prose-th:p-3 prose-td:border prose-td:border-silver prose-td:p-3 prose-td:align-top"
                     }`}>
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
@@ -302,13 +303,13 @@ export default function Chat() {
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              disabled={isLoading}
+              disabled={isLoading || isTypingAnimationActive}
               placeholder="Ask a question about APPC or committee documents..."
               className="flex-1 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm text-blue-950 placeholder-gray-300 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 focus:bg-white transition disabled:opacity-50"
             />
             <button
               type="submit"
-              disabled={isLoading || !inputValue.trim()}
+              disabled={isLoading || isTypingAnimationActive || !inputValue.trim()}
               title="Send message"
               className="px-6 py-3 bg-G_orange hover:bg-orange-600 active:scale-[0.98] text-white rounded-lg font-medium text-sm transition-all shadow-sm shadow-orange-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >

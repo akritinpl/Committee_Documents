@@ -46,9 +46,10 @@ export function ChatWorkspaceProvider({ children }) {
     }
   }, [token]);
 
+  // Keep session list fresh across Chat/Search/Upload route switches.
   useEffect(() => {
     if (token) loadSessions();
-  }, [token, loadSessions]);
+  }, [token, location.pathname, loadSessions]);
 
   const handleNewChat = useCallback(() => {
     abortControllerRef.current?.abort();
