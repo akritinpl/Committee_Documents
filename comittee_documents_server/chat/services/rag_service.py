@@ -364,10 +364,4 @@ class RAGService:
                 return f"{filters.target_person} was present at or mentioned in {docs.count()} meetings, including: {', '.join(dates)}."
             return f"I could not find any records of {filters.target_person} attending or being mentioned in the meetings in the database."
 
-        if filters.metadata_intent == "COURSE_CATALOG":
-            courses = Course.objects.all()[:10]
-            count = Course.objects.count()
-            course_list = ", ".join([f"{c.subject} {c.number}" for c in courses])
-            return f"There are {count} courses in the database. Examples include: {course_list}."
-
         return None
