@@ -5,6 +5,7 @@ import ResetPassword from "./pages/ResetPassword";
 import Chat from "./pages/Chat";
 import Upload from "./pages/upload";
 import Search from "./pages/Search";
+import CostDashboard from "./pages/CostDashboard";
 import MainPage from "./pages/MainPage";
 import { useAuth } from "./context/AuthContext";
 import {ToastContainer} from "react-toastify";
@@ -12,7 +13,7 @@ import { useEffect, useState } from "react";
 import api from './api';
 
 function App() {
-  const { user } = useAuth();
+  const { user, isStaff, authReady } = useAuth();
   const [onCampus, setOnCampus] = useState(null);  // null = still checking
 
   useEffect(() => {
@@ -23,7 +24,7 @@ function App() {
 
 
   // still checking IP — show nothing until we know
-  if (onCampus === null) {
+  if (onCampus === null || !authReady) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <p>Loading...</p>
@@ -54,6 +55,7 @@ function App() {
             }
           />
           <Route path="chat" element={<Chat />} />
+          <Route path="costs" element={isStaff ? <CostDashboard /> : <Navigate to="/chat" replace />} />
           <Route path="search" element={<Search />} />
           <Route
             path="upload"
