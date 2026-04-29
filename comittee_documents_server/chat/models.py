@@ -46,6 +46,7 @@ class QueryCostRecord(models.Model):
     total_cost_usd = models.FloatField(default=0.0)
     has_complete_pricing = models.BooleanField(default=False)
     timestamp = models.DateTimeField(auto_now_add=True)
+    duration_ms = models.IntegerField(null=True, blank=True, help_text="Response time in milliseconds")
 
     def __str__(self):
         return f"{self.model_name or 'unknown-model'} cost={self.total_cost_usd:.6f}"

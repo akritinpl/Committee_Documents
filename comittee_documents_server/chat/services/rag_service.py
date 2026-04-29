@@ -1,5 +1,6 @@
 import os
 import re
+import time
 import numpy as np
 from openai import OpenAI
 from documents.models import Chunk
@@ -143,7 +144,7 @@ class RAGService:
 
         chat_history: list of {"role": "user"|"assistant", "content": str} from prior turns.
         """
-
+        start_time = time.time()
         # Contextualize the query if there is prior conversation history
         retrieval_query = self._contextualize_query(user_query, chat_history) if chat_history else user_query
 
@@ -183,6 +184,7 @@ class RAGService:
                     "completion_tokens": 0,
                     "total_tokens": 0,
                 },
+                "duration_ms": int((time.time() - start_time) * 1000)
             }
 
         # Format Context and Tracking Sources
@@ -241,7 +243,7 @@ class RAGService:
         messages.append({"role": "user", "content": user_query})
 
         try:
-            env_models = os.environ.get("OPEN_ROUTER_SYNTHESIS_MODELS", answer_model or "google/gemini-2.5-pro")
+            env_models = answer_model or os.environ.get("OPEN_ROUTER_SYNTHESIS_MODELS", "google/gemini-2.5-pro")
             synthesis_models = [m.strip() for m in env_models.split(",")]
             
             response = None
@@ -289,6 +291,7 @@ class RAGService:
                 "sources": used_sources,
                 "model_name": getattr(response, "model", selected_model or ""),
                 "usage": usage_data,
+                "duration_ms": int((time.time() - start_time) * 1000)
             }
         except Exception as e:
             raise Exception(f"LLM Generation failed: {e}")

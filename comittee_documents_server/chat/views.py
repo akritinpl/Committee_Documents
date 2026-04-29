@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from django.db.models import Sum, Avg, Min, Max, Count, Q
 import csv
 import uuid
+import concurrent.futures
 from .services.rag_service import RAGService
 from .services.cost_service import OpenRouterCostService
 from .models import Session, Message, QueryCostRecord
@@ -40,11 +41,13 @@ def _persist_cost_record(user, session, user_query: str, result: dict):
     model_name = result.get("model_name", "") or ""
     if not model_name.strip() or model_name.strip().lower() == "unknown":
         return
+    duration_ms = result.get("duration_ms", 0)
     breakdown = OpenRouterCostService.calculate_costs(model_name, prompt_tokens, completion_tokens)
 
     QueryCostRecord.objects.create(
         user_id=user,
         session_id=session,
+        duration_ms=duration_ms,
         query_text=user_query,
         query_size=_query_size_for_text(user_query),
         model_name=breakdown.model_name,
@@ -67,6 +70,7 @@ def _persist_cost_record_for_run(user, session, user_query: str, result: dict, t
     model_name = result.get("model_name", "") or ""
     if not model_name.strip() or model_name.strip().lower() == "unknown":
         return
+    duration_ms = result.get("duration_ms", 0)
     breakdown = OpenRouterCostService.calculate_costs(model_name, prompt_tokens, completion_tokens)
 
     QueryCostRecord.objects.create(
@@ -74,6 +78,7 @@ def _persist_cost_record_for_run(user, session, user_query: str, result: dict, t
         requested_model=requested_model or "",
         user_id=user,
         session_id=session,
+        duration_ms=duration_ms,
         query_text=user_query,
         query_size=_query_size_for_text(user_query),
         model_name=breakdown.model_name,
@@ -108,6 +113,7 @@ def _serialize_cost_row(record):
         "completion_cost_usd": record.completion_cost_usd,
         "total_cost_usd": record.total_cost_usd,
         "has_complete_pricing": record.has_complete_pricing,
+        "duration_ms": record.duration_ms,
     }
 
 
@@ -302,6 +308,7 @@ def cost_overview_view(request):
         total_prompt_tokens=Sum('prompt_tokens'),
         total_completion_tokens=Sum('completion_tokens'),
         total_tokens=Sum('total_tokens'),
+        avg_duration_ms=Avg('duration_ms'),
     )
     by_model_raw = queryset.values('model_name').annotate(
         queries=Count('record_id'),
@@ -309,6 +316,7 @@ def cost_overview_view(request):
         completion_tokens=Sum('completion_tokens'),
         total_tokens=Sum('total_tokens'),
         spend_usd=Sum('total_cost_usd'),
+        avg_duration_ms=Avg('duration_ms'),
     ).order_by('-spend_usd')
 
     rows = [_serialize_cost_row(record) for record in queryset[:500]]
@@ -321,6 +329,7 @@ def cost_overview_view(request):
             "total_tokens": item["total_tokens"] or 0,
             "spend_usd": item["spend_usd"] or 0.0,
             "avg_cost_per_query_usd": ((item["spend_usd"] or 0.0) / item["queries"]) if item["queries"] else 0.0,
+            "avg_duration_ms": item["avg_duration_ms"] or 0,
         }
         for item in by_model_raw
     ]
@@ -351,6 +360,7 @@ def cost_overview_view(request):
             "total_prompt_tokens": totals["total_prompt_tokens"] or 0,
             "total_completion_tokens": totals["total_completion_tokens"] or 0,
             "total_tokens": totals["total_tokens"] or 0,
+            "avg_duration_ms": totals["avg_duration_ms"] or 0,
         },
         "by_model": by_model,
         "by_run": by_run,
@@ -435,13 +445,24 @@ def run_cost_test_queries_view(request):
 
     completed = 0
     errors = []
-    for query in test_queries:
+    def process_test_query(query_text):
         try:
-            result = rag.generate_answer(query, chat_history=[], answer_model=selected_model)
-            _persist_cost_record_for_run(request.user, session, query, result, test_run_id, requested_model)
-            completed += 1
+            local_rag = RAGService() # Thread-safe instance
+            res = local_rag.generate_answer(query_text, chat_history=[], answer_model=selected_model)
+            return query_text, res, None
         except Exception as exc:
-            errors.append(str(exc))
+            return query_text, None, str(exc)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+        future_to_query = {executor.submit(process_test_query, q): q for q in test_queries}
+        
+        for future in concurrent.futures.as_completed(future_to_query):
+            query_text, result, err = future.result()
+            if err:
+                errors.append(err)
+            else:
+                _persist_cost_record_for_run(request.user, session, query_text, result, test_run_id, requested_model)
+                completed += 1
 
     session.last_updated = timezone.now()
     session.save(update_fields=['last_updated'])
