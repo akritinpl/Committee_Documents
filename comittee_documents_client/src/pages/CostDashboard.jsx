@@ -180,7 +180,7 @@ export default function CostDashboard() {
 
         {runSummary && (
           <div className="border-b border-gray-100 bg-blue-50 px-5 py-3 text-sm text-blue-900">
-            Last Run -> Completed: {runSummary.completed_queries} | Failed: {runSummary.failed_queries} | Model: {runSummary.requested_model || "default"} | Run Cost: {formatUsd(runSummary.run_total_spend_usd)}
+            Last Run {"->"} Completed: {runSummary.completed_queries} | Failed: {runSummary.failed_queries} | Model: {runSummary.requested_model || "default"} | Run Cost: {formatUsd(runSummary.run_total_spend_usd)}
           </div>
         )}
 
