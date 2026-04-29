@@ -100,9 +100,11 @@ class RAGService:
                 "2. PEOPLE & PRONOUNS: If the user refers to a person using pronouns (e.g., 'he', 'she', 'they', 'the professor'), "
                 "you MUST replace the pronoun with their actual name from the conversation history. "
                 "-> EXAMPLE: 'while he was there' -> 'while Todd Neller was present'. "
-                "3. TOPIC SHIFTS: If the user's new question introduces a DIFFERENT course/subject, "
-                "or asks a BROAD general question, DO NOT carry over previous courses. "
-                "4. FOLLOW-UPS: ONLY carry over a previous course if the user uses a pronoun (e.g., 'Who taught it?')."
+                "3. TOPIC SHIFTS: If the user's new question introduces a DIFFERENT or specific course/subject (e.g., 'CS 104'), "
+                "this is a topic shift. DO NOT carry over previous courses or subjects from the history. "
+                "4. FOLLOW-UPS: ONLY carry over a previous course if the user uses a pronoun (e.g., 'Who taught it?').\n"
+                "5. EXACT PRESERVATION: If the user explicitly types a course code (e.g., 'CS 104'), you MUST preserve it exactly as written. "
+                "Do NOT truncate, generalize, or remove the numbers (e.g., DO NOT change 'CS 104' to 'CS' or 'Computer Science')."
             )
 
             user_prompt = (
@@ -111,17 +113,28 @@ class RAGService:
                 f"Output ONLY the standalone rewritten query:"
             )
             
-            response = self.llm_client.chat.completions.create(
-                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
-                messages=[
-                    {"role": "system", "content": system_content},
-                    *chat_history,
-                    {"role": "user", "content": user_prompt}
-                ],
-                temperature=0.0,
-                max_tokens=150,
-            )
-            return response.choices[0].message.content.strip()
+            env_models = os.environ.get("OPEN_ROUTER_UTILITY_MODELS", "google/gemini-2.5-flash-lite")
+            utility_models = [m.strip() for m in env_models.split(",")]
+            
+            for model_name in utility_models:
+                try:
+                    response = self.llm_client.chat.completions.create(
+                        model=model_name,
+                        messages=[
+                            {"role": "system", "content": system_content},
+                            {"role": "user", "content": user_prompt}
+                        ],
+                        temperature=0.0,
+                        max_tokens=150,
+                    )
+
+                    return response.choices[0].message.content.strip()
+                except Exception as e:
+                    print(f"[WARNING] Contextualizer model {model_name} failed: {e}")
+                    continue
+
+            return user_query
+
         except Exception:
             return user_query
 
@@ -203,6 +216,9 @@ class RAGService:
         
         CRITICAL INSTRUCTIONS: 
         1. CITATIONS: When you state a fact from the context, you MUST cite the source using its bracketed number, like this: [1] or [2].
+           - STRICTLY FORBIDDEN: Do NOT use special brackets like 【 or 】.
+           - STRICTLY FORBIDDEN: Do NOT include line numbers or dagger symbols (e.g., do NOT use 【3†L9-L13】). 
+           - You must ONLY output the standard bracketed integer: [1].
         
         2. TEMPORAL CONTEXT & HISTORICAL TENSE: When encountering relative time phrases (like "next year"), contextualize them using the 'Date' provided for that source. Furthermore, these are historical documents. You MUST use the correct past tense for past events. Do NOT state past proposals as current absolute facts (e.g., do not say "ECON 103 is being eliminated" based on a 2003 document). Instead, explicitly anchor the event in time (e.g., "In December 2003, it was proposed that ECON 103 be eliminated").
         
@@ -225,13 +241,34 @@ class RAGService:
         messages.append({"role": "user", "content": user_query})
 
         try:
-            selected_model = answer_model or os.environ.get("OPEN_ROUTER_THINKING_MODEL_2")
-            response = self.llm_client.chat.completions.create(
-                model=selected_model,
-                messages=messages,
-                temperature=0.3
-            )
+            env_models = os.environ.get("OPEN_ROUTER_SYNTHESIS_MODELS", answer_model or "google/gemini-2.5-pro")
+            synthesis_models = [m.strip() for m in env_models.split(",")]
+            
+            response = None
+            selected_model = ""
+            
+            for model_name in synthesis_models:
+                try:
+                    selected_model = model_name
+                    response = self.llm_client.chat.completions.create(
+                        model=selected_model,
+                        messages=messages,
+                        temperature=0.3
+                    )
+                    break
+                except Exception as e:
+                    print(f"[WARNING] Synthesis model {model_name} failed: {e}")
+                    continue
+            
+            if not response:
+                raise Exception("All fallback synthesis models failed.")
+
+            print(f"\n[DEBUG] LLM Response: {response}")
             answer = response.choices[0].message.content
+
+            answer = re.sub(r'【(\d+)[^】]*】', r'[\1]', answer)
+            answer = re.sub(r'\[(\d+)†[^\]]*\]', r'[\1]', answer)
+
             usage = response.usage
             usage_data = {
                 "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
@@ -259,34 +296,43 @@ class RAGService:
 
     def generate_title(self, user_query: str) -> str:
         """Generate a short descriptive title from the user's first message."""
-        try:
-            response = self.llm_client.chat.completions.create(
-                model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are an expert at creating highly descriptive, punchy titles for chat sessions. "
-                            "Based on the user's first message, generate a 2-5 word title that captures the core topic. "
-                            "CRITICAL GUIDELINES:\n"
-                            "1. Strip out conversational filler (e.g., 'how do I', 'help me with', 'what is', 'can you').\n"
-                            "2. Focus on the main entities, subjects, or actions.\n"
-                            "3. Use Title Case (e.g., 'Docker Migration Fix', 'APPC Metadata Retrieval').\n"
-                            "4. Return ONLY the title text. Do not include quotes, periods, or preamble.\n"
-                            "5. If the input is gibberish, a single word greeting (e.g., 'hi'), or too vague, reply exactly with: FALLBACK"
-                        )
-                    },
-                    {"role": "user", "content": user_query}
-                ],
-                temperature=0.2,
-                max_tokens=30,
-            )
-            title = response.choices[0].message.content.strip()
-            if not title or title == "FALLBACK" or len(title) < 3:
-                return self._word_truncate(user_query, 60)
-            return title
-        except Exception:
-            return self._word_truncate(user_query, 60)
+        system_content = (
+            "You are an expert at creating highly descriptive, punchy titles for chat sessions. "
+            "Based on the user's first message, generate a 2-5 word title that captures the core topic. "
+            "CRITICAL GUIDELINES:\n"
+            "1. Strip out conversational filler (e.g., 'how do I', 'help me with', 'what is', 'can you').\n"
+            "2. Focus on the main entities, subjects, or actions.\n"
+            "3. Use Title Case (e.g., 'Docker Migration Fix', 'APPC Metadata Retrieval').\n"
+            "4. Return ONLY the title text. Do not include quotes, periods, or preamble.\n"
+            "5. If the input is gibberish, a single word greeting (e.g., 'hi'), or too vague, reply exactly with: FALLBACK"
+        )
+        
+        env_models = os.environ.get("OPEN_ROUTER_UTILITY_MODELS", "google/gemini-2.5-flash-lite")
+        utility_models = [m.strip() for m in env_models.split(",")]
+        
+        for model_name in utility_models:
+            try:
+                response = self.llm_client.chat.completions.create(
+                    model=model_name,
+                    messages=[
+                        {"role": "system", "content": system_content},
+                        {"role": "user", "content": user_query}
+                    ],
+                    temperature=0.2,
+                    max_tokens=30,
+                )
+                content = response.choices[0].message.content
+                if content:
+                    title = content.strip()
+                    if title and title != "FALLBACK" and len(title) >= 3:
+                        return title
+
+                continue
+            except Exception as e:
+                print(f"[WARNING] Title model {model_name} failed: {e}")
+                continue
+        
+        return self._word_truncate(user_query, 60)
 
     def _word_truncate(self, text: str, max_len: int) -> str:
         if len(text) <= max_len:

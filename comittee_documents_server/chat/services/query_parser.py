@@ -38,12 +38,8 @@ class QueryFilters(BaseModel):
 
 class QueryParserService:
     def __init__(self):
-        self.llm = OpenAILike(
-            model=os.environ.get("OPEN_ROUTER_THINKING_MODEL_1"),
-            api_base="https://openrouter.ai/api/v1",
-            api_key=os.environ.get("OPENROUTER_API_KEY"),
-            is_chat_model=True,
-        )
+        env_models = os.environ.get("OPEN_ROUTER_UTILITY_MODELS", "google/gemini-2.5-flash-lite")
+        self.utility_models = [m.strip() for m in env_models.split(",")]
 
     def extract_filters(self, user_query: str) -> QueryFilters:
         """Uses the LLM to extract structured filters from the natural language query."""
@@ -79,32 +75,45 @@ class QueryParserService:
         User Query: "{query_str}"
         """
         
-        program = LLMTextCompletionProgram.from_defaults(
-            output_cls=QueryFilters,
-            prompt_template_str=prompt_template_str,
-            llm=self.llm,
-            verbose=False,
-        )
-        
-        try:
-            filters = program(query_str=user_query)
-
-            valid_courses = []
-            for course in filters.specific_courses:
-                matched_subj = match_subject(course.subject)
-                if matched_subj:
-                    course.subject = matched_subj
-                    valid_courses.append(course)
-            filters.specific_courses = valid_courses
-
-            valid_general = []
-            for subj in filters.general_subjects:
-                matched_subj = match_subject(subj)
-                if matched_subj and matched_subj not in valid_general:
-                    valid_general.append(matched_subj)
-            filters.general_subjects = valid_general
+        for model_name in self.utility_models:
+            try:
+                llm = OpenAILike(
+                    model=model_name,
+                    api_base="https://openrouter.ai/api/v1",
+                    api_key=os.environ.get("OPENROUTER_API_KEY"),
+                    is_chat_model=True,
+                )
                 
-            return filters
-        except Exception as e:
-            print(f"Failed to extract filters: {e}")
-            return QueryFilters()
+                program = LLMTextCompletionProgram.from_defaults(
+                    output_cls=QueryFilters,
+                    prompt_template_str=prompt_template_str,
+                    llm=llm,
+                    verbose=False,
+                )
+                
+                filters = program(query_str=user_query)
+
+                # Validation logic
+                valid_courses = []
+                for course in filters.specific_courses:
+                    matched_subj = match_subject(course.subject)
+                    if matched_subj:
+                        course.subject = matched_subj
+                        valid_courses.append(course)
+                filters.specific_courses = valid_courses
+
+                valid_general = []
+                for subj in filters.general_subjects:
+                    matched_subj = match_subject(subj)
+                    if matched_subj and matched_subj not in valid_general:
+                        valid_general.append(matched_subj)
+                filters.general_subjects = valid_general
+                    
+                return filters
+
+            except Exception as e:
+                print(f"[WARNING] Query Parser model {model_name} failed: {e}. Trying next...")
+                continue
+                
+        print("[ERROR] All utility models failed for extract_filters.")
+        return QueryFilters()
