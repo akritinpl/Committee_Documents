@@ -1,4 +1,5 @@
 import os
+import re
 from pydantic import BaseModel, Field
 from typing import List, Optional, Literal
 from llama_index.llms.openai_like import OpenAILike
@@ -34,7 +35,10 @@ class QueryFilters(BaseModel):
         default=None,
         description="Set this ONLY if the user is asking for the database metadata directly. DO NOT set this if the user is asking about what happened INSIDE a meeting or what courses were discussed."
     )
-    target_person: Optional[str] = Field(default=None, description="The name of a person if asking about attendance.")
+    target_person: Optional[str] = Field(
+        default=None, 
+        description="The name of a person if asking about attendance. CRITICAL: Provide ONLY the first and last name. Strip out titles like 'Prof.', 'Professor', or 'Dr.'."
+    )
 
 class QueryParserService:
     def __init__(self):
@@ -68,9 +72,10 @@ class QueryParserService:
         ### METADATA RULES:
         1. If the user asks about the database contents directly (e.g., "Latest meeting", "How many meetings", "Is X present"), set the `metadata_intent`.
         2. LATEST_MEETING: ONLY for questions asking for the DATE of the last meeting. IF the user asks "What courses were discussed in the latest meeting?" DO NOT set this flag.
-        3. MEMBER_ATTENDANCE: ONLY use this if the user is explicitly asking "Was X present?" or "How many meetings did X attend?". 
-           - EXTREMELY IMPORTANT: If the user asks to "Summarize", "What happened", or "What was discussed" in meetings X attended, DO NOT set metadata_intent (leave it null or empty), but STILL extract the name into `target_person`.
-           - EXAMPLE: "Summary of documents where Todd Neller was present" -> metadata_intent=null, target_person="Todd Neller", is_broad_query=true.
+        3. MEMBER_ATTENDANCE: ONLY use this if the user is strictly asking for a numerical count or a yes/no (e.g., "Was X present?" or "How many meetings did X attend?"). 
+           - STRICT EXCLUSION: If the user asks for a "summary", "what happened", or details of the meetings, YOU MUST NOT use MEMBER_ATTENDANCE. Leave `metadata_intent` as null/empty, extract the name into `target_person`, and set `is_broad_query` to true.
+           - NEGATIVE EXAMPLE (DO NOT SET INTENT): "Give me a summary of all the meetings where Prof. Todd Neller was present." -> metadata_intent=null, target_person="Prof. Todd Neller", is_broad_query=true.
+           - POSITIVE EXAMPLE (SET INTENT): "How many meetings did Todd Neller attend?" -> metadata_intent="MEMBER_ATTENDANCE", target_person="Todd Neller".
 
         User Query: "{query_str}"
         """
@@ -92,6 +97,14 @@ class QueryParserService:
                 )
                 
                 filters = program(query_str=user_query)
+
+                if filters.target_person:
+                    filters.target_person = re.sub(
+                        r'\b(Prof\.|Professor|Dr\.|Mr\.|Mrs\.|Ms\.)\s+', 
+                        '', 
+                        filters.target_person, 
+                        flags=re.IGNORECASE
+                    ).strip()
 
                 # Validation logic
                 valid_courses = []
