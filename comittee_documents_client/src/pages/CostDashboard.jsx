@@ -14,6 +14,11 @@ function avgCostPerQuery(row) {
   return spend / queries;
 }
 
+function formatTime(ms) {
+  if (!ms) return "--";
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
 export default function CostDashboard() {
   const { token } = useAuth();
   const [data, setData] = useState(null);
@@ -278,6 +283,7 @@ export default function CostDashboard() {
                     <tr>
                       <th className="px-3 py-2">Model</th>
                       <th className="px-3 py-2">Queries</th>
+                      <th className="px-3 py-2">Avg Time</th>
                       <th className="px-3 py-2">Prompt Tokens</th>
                       <th className="px-3 py-2">Completion Tokens</th>
                       <th className="px-3 py-2">Total Tokens</th>
@@ -290,6 +296,7 @@ export default function CostDashboard() {
                       <tr key={row.model_name} className="border-t border-gray-100">
                         <td className="px-3 py-2">{row.model_name}</td>
                         <td className="px-3 py-2">{row.queries ?? 0}</td>
+                        <td className="px-3 py-2">{formatTime(row.avg_duration_ms)}</td>
                         <td className="px-3 py-2">{row.prompt_tokens ?? 0}</td>
                         <td className="px-3 py-2">{row.completion_tokens ?? 0}</td>
                         <td className="px-3 py-2">{row.total_tokens ?? 0}</td>
@@ -335,6 +342,7 @@ export default function CostDashboard() {
                       <th className="px-2 py-2">Timestamp</th>
                       <th className="px-2 py-2">Size</th>
                       <th className="px-2 py-2">Model</th>
+                      <th className="px-2 py-2">Time</th>
                       <th className="px-2 py-2">Tokens</th>
                       <th className="px-2 py-2">Cost (USD)</th>
                       <th className="px-2 py-2">Query Preview</th>
@@ -346,6 +354,7 @@ export default function CostDashboard() {
                         <td className="px-2 py-2 text-gray-500">{new Date(row.timestamp).toLocaleString()}</td>
                         <td className="px-2 py-2 uppercase">{row.query_size}</td>
                         <td className="px-2 py-2">{row.model_name || "unknown"}</td>
+                        <td className="px-2 py-2 font-medium text-navy">{formatTime(row.duration_ms)}</td>
                         <td className="px-2 py-2">{row.total_tokens}</td>
                         <td className="px-2 py-2">{formatUsd(row.total_cost_usd)}</td>
                         <td className="px-2 py-2 text-gray-600">{row.query_preview}</td>
