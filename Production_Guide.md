@@ -111,7 +111,23 @@ sftp -P 3022 17411-1478@gate.my.reclaim.cloud
 - Keep secrets out of git and store them securely.
 - Use secure cookie settings in production (`Secure`, appropriate `SameSite`).
 
-## 6) Build and Start in Production (Reclaim Cloud)
+## 6) Pre-Deployment Architecture Consistency Check (Critical)
+
+Before every deployment, confirm the release is consistent with the current production architecture.
+
+- Review frontend `nginx.conf` and verify there are no unintended routing/proxy/cache changes.
+- Review frontend Dockerfile for base image, build steps, output paths, and runtime command changes.
+- Review backend Dockerfile for Python/runtime/dependency/startup command changes.
+- Confirm infrastructure-level assumptions still match production (ports, static file paths, API routes, service names).
+- If any of the files above changed, validate the impact before deploy and document why the change is required.
+
+### Production Docker Compose File
+
+- Production Docker Compose is different from local development.
+- Use the production compose configuration and do not assume local `docker-compose.yml` is sufficient for production.
+- Keep production compose values aligned with the deployed architecture (service names, networks, volumes, environment, restart policy).
+
+## 7) Build and Start in Production (Reclaim Cloud)
 
 1. Build clean images first:
    ```bash
@@ -122,7 +138,7 @@ sftp -P 3022 17411-1478@gate.my.reclaim.cloud
    docker compose up -d
    ```
 
-## 7) Database Migration Rules (Critical)
+## 8) Database Migration Rules (Critical)
 
 - Never run `makemigrations` in production.
 - Create migrations in development only.
@@ -140,7 +156,7 @@ docker compose up -d
 docker compose exec backend python manage.py migrate
 ```
 
-## 8) Post-Deploy Validation Checklist
+## 9) Post-Deploy Validation Checklist
 
 - Services are up:
   ```bash
@@ -158,7 +174,7 @@ docker compose exec backend python manage.py migrate
   - Run migrations successfully.
   - Confirm no unexpected DB errors in logs.
 
-## 9) Rollback Procedure (Simple)
+## 10) Rollback Procedure (Simple)
 
 If deployment fails:
 
@@ -173,7 +189,7 @@ If deployment fails:
    ```
 4. Re-run validation checklist.
 
-## 10) Operational Do/Don't
+## 11) Operational Do/Don't
 
 ### Do
 
@@ -187,7 +203,7 @@ If deployment fails:
 - Do not hardcode secrets in repository files.
 - Do not skip post-deploy verification.
 
-## 11) Quick Command Reference
+## 12) Quick Command Reference
 
 ```bash
 # Generate SSH key pair (first-time setup)
