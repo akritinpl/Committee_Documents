@@ -1,85 +1,184 @@
 # Committee Documents Project
 
-This project is a full-stack web application for managing committee documents, built with React (frontend) and Django (backend). Both client and server are containerized using Docker, and orchestrated with Docker Compose for easy local setup. [ToDo]
+## Overview
+
+Committee Documents is a full-stack web application with:
+- Frontend: React + Vite (`comittee_documents_client`)
+- Backend: Django REST API (`comittee_documents_server`)
+- Local orchestration: Docker Compose (`docker-compose.yml`)
 
 ## Project Structure
 
-- `comittee_documents_client/`: React frontend (Vite)
-- `comittee_documents_server/`: Django backend (REST API)
-- `docker-compose.yml`: Orchestrates frontend and backend containers
+- `comittee_documents_client/`: React frontend
+- `comittee_documents_server/`: Django backend
+- `db/`: local database volume/files
+- `docker-compose.yml`: starts frontend + backend together
 
-## Prerequisites
+## Local Development Setup
 
-- [Docker](https://www.docker.com/get-started) (and Docker Compose)
+### Step 1: Prerequisites
 
-## Setup Instructions
+- Docker Desktop (includes Docker Compose)
+- Project source code on your machine
 
-1. **Clone the repository**
+### Step 2: Configure environment files
 
-   ```bash
-   git clone <repo-url>
-   cd Comitte_Documents
-   ```
+- Root-level `.env` is for Docker Compose/project-level database connection values.
+- Backend `.env` is separate and must be configured at `comittee_documents_server/.env`.
+- For backend `.env` credentials/access, contact **Dr. Sunghee Kim** at `skim@gettysburg.edu`.
 
-2. **Build and start containers**
+Root-level `.env` (actual values currently used):
 
-   ```bash
-   docker-compose up --build
-   ```
+```env
+POSTGRES_DB=appc_minutes
+POSTGRES_USER=appc_admin
+POSTGRES_PASSWORD=SuperSecurePassword123!
+DB_HOST=db
+DB_PORT=5432
+```
 
-   - The backend will be available at [http://localhost:8000](http://localhost:8000)
-   - The frontend will be available at [http://localhost:5173](http://localhost:5173)
+Backend `.env` example template:
 
-3. **Stopping containers**
+```env
+# Django
+DEBUG=False
+SECRET_KEY=<your_django_secret_key>
 
-   Press `Ctrl+C` in the terminal running Docker Compose, or run:
-   ```bash
-   docker-compose down
-   ```
+# Database (must match root-level DB values/environment)
+POSTGRES_DB=<db_name>
+POSTGRES_USER=<db_user>
+POSTGRES_PASSWORD=<db_password>
+DB_HOST=<db_host>
+DB_PORT=<db_port>
 
-## Development Notes
+# AI / OpenRouter
+OPENROUTER_API_KEY=<your_openrouter_api_key>
+OPEN_ROUTER_URL=https://openrouter.ai/api/v1/chat/completions
+OPEN_ROUTER_UTILITY_MODELS=google/gemini-2.5-flash-lite
+OPEN_ROUTER_SYNTHESIS_MODELS=google/gemini-2.5-pro
+OPENROUTER_DEFAULT_PROMPT_PRICE_PER_TOKEN=<optional_default_prompt_price>
+OPENROUTER_DEFAULT_COMPLETION_PRICE_PER_TOKEN=<optional_default_completion_price>
 
-- Changes to client or server code will be reflected automatically (hot reload).
-- Database is stored in `comittee_documents_server/db.sqlite3`.
-- Environment variables for Django can be set in `comittee_documents_server/.env`.
+# Email service
+EMAIL_SERVICE_API_KEY=<your_email_service_api_key>
+```
+
+- Do not commit real backend secrets to git.
+
+### Step 3: Build and start containers
+
+From the project root, run:
+
+```bash
+docker compose up --build -d
+```
+
+### Step 4: Run database migrations
+
+```bash
+docker compose exec backend python manage.py migrate
+```
+
+### Step 5: (Optional) Create local Django superuser
+
+Local only. Do not use this in production.
+
+```bash
+docker compose exec backend python manage.py createsuperuser
+```
+
+### Step 6: Access the application
+
+- Main app: <http://localhost>
+- Django admin: <http://localhost/admin>
+- Note: backend service is not directly exposed on host port by default in this compose setup.
+
+### Step 7: Useful commands
+
+- Open Django shell:
+  ```bash
+  docker compose exec backend python manage.py shell
+  ```
+- Rebuild after dependency changes:
+  ```bash
+  docker compose up --build -d
+  ```
+- Stop all services:
+  ```bash
+  docker compose down
+  ```
 
 ## Troubleshooting
 
-- If you encounter port conflicts, ensure ports 8000 and 5173 are free.
-- For dependency issues, rebuild containers:
+- Port already in use:
+  - Free ports `5173` or `8000`, then restart Compose.
+
+- Containers not reflecting changes:
+  - Rebuild with:
   ```bash
   docker-compose up --build
   ```
-- For database migrations, use Django's migration commands inside the backend container:
+
+- Migration errors:
+  - Run:
   ```bash
-  docker-compose exec backend python manage.py migrate
+  docker-compose exec backend python manage.py showmigrations
+  ```
+  - Then apply pending migrations.
+
+## Team Handoff
+
+### Test Accounts (All User Types)
+
+Login is required for this system. Use the following test accounts:
+
+- Django backend admin portal:
+  - `/admin` (example local URL: `http://localhost:8000/admin`)
+- Create a Django super admin locally (do **not** run in production):
+  ```bash
+  docker compose exec backend python manage.py createsuperuser
   ```
 
-## Useful Commands
+- Super Admin:
+  - Accounts already created for:
+    - Prof. Sunghee Kim
+    - Dr. Eric Remy
+  - Passwords are managed directly by account owners/admin process.
+- Admin:
+  - All faculty accounts are already created.
+  - Passwords are managed directly by account owners/admin process.
 
-- Run backend shell:
-  ```bash
-  docker-compose exec backend python manage.py shell
-  ```
-- Run frontend shell:
-  ```bash
-  docker-compose exec frontend sh
-  ```
-- Create a new Django app:
-  ```bash
-  docker-compose exec backend python manage.py startapp <app_name>
-  ```
-  Replace `<app_name>` with your desired app name. This will create the new app inside the backend container.
+### Completed Functionalities and Team Members
 
-## FAQ
+The following features are completed in the current version:
 
-**Q: How do I add new dependencies?**
-- For backend: Add to `requirements.txt` and rebuild.
-- For frontend: Add to `package.json` and rebuild.
+- Chat - Members: Project team
+- Upload - Members: Project team
+- Basic Search - Members: Project team
+- Cost Estimator Dashboard - Members: Project team
 
-**Q: How do I reset the database?**
-- Delete `db.sqlite3` and rerun migrations.
+### Work in Progress (Not Included in Final Product) and Team Members
 
----
+- N/A
 
-For further questions, contact the project maintainer or check the documentation in each subfolder.
+### Future Functionalities
+
+- Optimize the website for all screen sizes and devices.
+- Add to the chatbot knowledge base by incorporating documents referenced in meeting minutes and other relevant information.
+- Accept and process additional file extensions such as `.docx` and `.txt` in the upload documents portal.
+- Improve the development workflow, possibly using `.sh` script files to build a CI/CD pipeline with fewer manual terminal steps.
+- Use the Cost Estimator to enforce a budget cap for normal users.
+- Improve prompt engineering and context handling so runtime memory load is lighter and responses are more dynamic.
+
+### GitHub Repository Link
+
+- Not available in this package (add Azure DevOps/GitHub repository URL after repo is created).
+
+### Notes for Next Team
+
+- For Reclaim Cloud access and deployment steps, see `PRODUCTION_GUIDE.md`.
+
+## Contact
+
+For project-specific questions, check the backend/frontend subfolder docs
+or contact the current maintainer.
