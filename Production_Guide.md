@@ -17,6 +17,53 @@ This guide is for team members responsible for deploying and operating this proj
 
 ## 3) Reclaim Cloud Access
 
+### First-Time SSH Key Setup (Required for New Team Members)
+
+Reclaim Cloud access requires an SSH key pair (private + public key).
+
+#### 3.1 Generate SSH key pair
+
+Use this command (recommended):
+
+```bash
+ssh-keygen -t ed25519 -C "your_email@example.com"
+```
+
+When prompted:
+- Press Enter to use default path (`~/.ssh/id_ed25519`), or provide a custom name.
+- Enter a passphrase (recommended), then confirm it.
+
+This creates:
+- Private key: `~/.ssh/id_ed25519` (keep secret, never share)
+- Public key: `~/.ssh/id_ed25519.pub` (safe to share with admin for access)
+
+> Note: Older setups may use RSA keys, but `ed25519` is the modern default and recommended unless your admin explicitly asks for RSA.
+
+#### 3.2 Start SSH agent and add private key
+
+```bash
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+```
+
+#### 3.3 Copy public key and send for registration
+
+Print your public key:
+
+```bash
+cat ~/.ssh/id_ed25519.pub
+```
+
+Copy the full output and send it to **Dr. Remy** (`eremy@gettysburg.edu`) for Reclaim Cloud registration.
+
+#### 3.4 Verify your key is loaded
+
+```bash
+ssh-add -l
+```
+
+You should see your key fingerprint listed.
+
 ### SSH
 
 ```bash
@@ -33,6 +80,10 @@ sftp -P 3022 17411-1478@gate.my.reclaim.cloud
 
 - Contact **Dr. Remy** at `eremy@gettysburg.edu` to register your public key.
 - Without registered keys, SSH/SFTP access will fail.
+- If connection fails with permission denied, confirm:
+  - the correct key is loaded in `ssh-agent`
+  - the same public key was shared for registration
+  - your local SSH command is using the correct user/host/port
 
 ## 4) Production Packaging and Upload
 
@@ -139,6 +190,16 @@ If deployment fails:
 ## 11) Quick Command Reference
 
 ```bash
+# Generate SSH key pair (first-time setup)
+ssh-keygen -t ed25519 -C "your_email@example.com"
+
+# Load key into SSH agent
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+
+# Print public key to share for registration
+cat ~/.ssh/id_ed25519.pub
+
 # SSH
 ssh 17411-1478@gate.my.reclaim.cloud -p 3022
 
