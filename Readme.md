@@ -176,7 +176,7 @@ The following features are completed in the current version:
 
 ### Notes for Next Team
 
-- For Reclaim Cloud access and deployment steps, see `PRODUCTION_GUIDE.md`.
+- For Reclaim Cloud access and deployment steps, see [Production Guide (Azure DevOps)](https://dev.azure.com/CommitteeDocuments-CS440/_git/CommitteeDocuments?path=/Production_Guide.md&_a=preview).
 
 ## Contact
 
